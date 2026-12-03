@@ -1,5 +1,28 @@
 {
-  "name": "lunarliondance",
-  "compatibility_date": "2024-01-01",
-  "pages_build_output_dir": "dist/lunarliondance/browser"
+	"name": "lunarliondance",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"pages_build_output_dir": "dist/lunarliondance/browser",
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "lunarliondance",
+			"database_id": "04f8ec7c-fcb4-4c87-8356-13c5b3a4c3ab",
+			"migrations_dir": "migrations"
+		}
+	],
+	"env": {
+		"preview": {
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "lunarliondance-preview",
+					"database_id": "e558c724-3c4d-4851-ad65-4a232ba1cee3",
+					"migrations_dir": "migrations"
+				}
+			]
+		}
+	}
 }

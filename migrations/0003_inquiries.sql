@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS inquiry_rate_limits (
+  bucket TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 0
+);

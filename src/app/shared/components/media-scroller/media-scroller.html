@@ -1,0 +1,43 @@
+<section class="media-section" aria-labelledby="media-heading" (focusin)="setFocus(true)" (focusout)="setFocus(false, $event)">
+  <div class="media-heading">
+    <h2 id="media-heading">Lunar in action</h2>
+    @if (images.length) {
+      <div class="controls" aria-label="Photograph controls">
+        <button type="button" (click)="move(-1)" aria-label="Previous photographs">Previous</button>
+        <button type="button" (click)="toggle()" [attr.aria-pressed]="paused">{{ paused ? 'Play' : 'Pause' }}</button>
+        <button type="button" (click)="move(1)" aria-label="Next photographs">Next</button>
+      </div>
+    }
+  </div>
+  @if (loading) { <p role="status">Loading photographs…</p> }
+  @if (error) { <p role="status">Photographs are temporarily unavailable. <button type="button" (click)="load()">Try again</button></p> }
+  <div #viewport class="media-viewport" tabindex="0" aria-label="Team photographs. Swipe, drag, or use the arrow keys to browse."
+    (scroll)="onScroll()" (keydown)="onKey($event)" (mouseenter)="setHover(true)" (mouseleave)="setHover(false)"
+    (wheel)="interact()" (pointerdown)="pointerDown($event)" (pointermove)="pointerMove($event)"
+    (pointercancel)="pointerUp($event)" (touchstart)="touch($event)" (touchend)="touch($event)" (touchcancel)="touch($event)" (dragstart)="$event.preventDefault()">
+    @for (group of groups; track group) {
+      <div class="media-group" [attr.aria-hidden]="group === 1 ? null : 'true'">
+        @for (image of images; track image.src; let index = $index) {
+          <button type="button" class="media-photo" [style.aspect-ratio]="image.width + ' / ' + image.height"
+            [attr.tabindex]="group === 1 ? 0 : -1" [attr.aria-label]="'View photograph ' + (index + 1) + ' of ' + images.length" (mousedown)="$event.preventDefault()" (click)="open(index, $event)">
+            <img [attr.data-src]="image.src" [attr.width]="image.width" [attr.height]="image.height" alt="" loading="lazy" decoding="async" draggable="false" />
+          </button>
+        }
+      </div>
+    }
+  </div>
+  <p class="media-help">Swipe or drag to browse. Select a photograph to see the full image.</p>
+</section>
+<dialog #viewer class="media-viewer" aria-label="Team photograph viewer" (click)="backdrop($event)" (keydown)="viewerKey($event)" (cancel)="$event.preventDefault(); close()">
+  @if (selected; as photo) {
+    <div class="viewer-content" (click)="$event.stopPropagation()">
+      <div class="viewer-controls">
+        <button type="button" (click)="next(-1)">Previous</button>
+        <span aria-live="polite">{{ selectedIndex! + 1 }} / {{ images.length }}</span>
+        <button type="button" (click)="next(1)">Next</button>
+        <button type="button" (click)="close()" autofocus>Close</button>
+      </div>
+      <img [src]="photo.src" [alt]="'Lunar Lion Dance photograph ' + (selectedIndex! + 1)" />
+    </div>
+  }
+</dialog>

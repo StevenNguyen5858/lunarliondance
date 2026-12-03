@@ -1,8 +1,4 @@
-.app-body-wrapper
-{
-    width: 100%;
-    min-height: 100vh;
-    overflow: visible;
-    padding-top: 0;
-    box-sizing: border-box;
-}
+:host { display: flex; flex-direction: column; min-height: 100dvh; }
+.app-body-wrapper { width: 100%; flex: 1; padding-top: var(--header-height); min-width: 0; }
+.skip-link { position: fixed; top: -5rem; left: 1rem; z-index: 1300; background: white; color: var(--burgundy); padding: .75rem 1rem; }
+.skip-link:focus { top: .5rem; }

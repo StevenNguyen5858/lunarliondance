@@ -10,8 +10,8 @@
 }
 
 .book-page {
-  padding: 6.1rem 1.2rem 4rem;
-  background: #f5f4ef;
+  padding: 2rem 1.2rem 3rem;
+  background: #f7f7f5;
   color: #222222;
 }
 
@@ -52,8 +52,7 @@
 }
 
 .request-card.highlight {
-  border-color: #8b7d44;
-  box-shadow: 0 6px 16px rgba(139, 125, 68, 0.15);
+  border-color: #8a1515;
 }
 
 .request-card h2 {
@@ -112,6 +111,9 @@
 .faq h2 {
   margin-top: 0;
 }
+
+.booking-form { width:min(60rem,100%);margin:2rem auto 0;padding:1.3rem;background:white;border:1px solid #ddd4cf;border-radius:14px;scroll-margin-top:calc(var(--header-height, 5rem) + 1rem); }
+.booking-form h2 { margin-top:0;color:#8a1515; }
 
 .faq details {
   border-top: 1px solid #ece8dd;

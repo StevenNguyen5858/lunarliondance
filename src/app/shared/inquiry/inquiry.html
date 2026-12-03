@@ -1,0 +1,55 @@
+<nav class="inquiry-links" aria-label="Inquiry types">
+  <a routerLink="/book">Book a Performance</a><a routerLink="/join">Join the Team</a><a routerLink="/media">Share Media</a><a routerLink="/contact">General Inquiry</a>
+</nav>
+<form (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting">
+  <div #feedback tabindex="-1" class="feedback" [class.success]="success" [class.error]="error" role="status" aria-live="polite">
+    <p *ngIf="success">Thank you. Your inquiry has been recorded. <button type="button" (click)="another()">Send another inquiry</button></p>
+    <p *ngIf="error">{{ error }}</p>
+    <ul *ngIf="error && errors && (field('consentVersion') || field('form'))"><li>{{ field('consentVersion') || field('form') }}</li></ul>
+  </div>
+  <fieldset [disabled]="submitting || success">
+    <label for="inquiry-type">How can we help?</label>
+    <select id="inquiry-type" name="type" [ngModel]="type" (ngModelChange)="setType($event)">
+      <option value="event-booking">Event Booking</option><option value="joining-team">Joining the Team</option><option value="media">Media Submission</option><option value="general">General Inquiry</option>
+    </select>
+    <p class="required-note">Fields marked * are required.</p>
+    <div class="two-column">
+      <div class="field"><label for="inquiry-name">Name{{ type !== 'media' ? ' *' : ' (optional)' }}</label><input id="inquiry-name" name="name" [(ngModel)]="model['name']" autocomplete="name" maxlength="120" [required]="type !== 'media'" [attr.aria-invalid]="!!field('name')" aria-describedby="name-error" /><span id="name-error" class="error">{{ field('name') }}</span></div>
+      <div class="field"><label for="inquiry-email">Email{{ type !== 'media' ? ' *' : ' (optional)' }}</label><input id="inquiry-email" type="email" name="email" [(ngModel)]="model['email']" autocomplete="email" maxlength="254" [required]="type !== 'media'" [attr.aria-invalid]="!!field('email')" aria-describedby="email-error" /><span id="email-error" class="error">{{ field('email') }}</span></div>
+      <div class="field" *ngIf="type !== 'media'"><label for="inquiry-phone">Phone (optional)</label><input id="inquiry-phone" type="tel" name="phone" [(ngModel)]="model['phone']" autocomplete="tel" maxlength="40" [attr.aria-invalid]="!!field('phone')" aria-describedby="phone-error" /><span id="phone-error" class="error">{{ field('phone') }}</span></div>
+    </div>
+    <section *ngIf="type === 'event-booking'" aria-label="Event booking details">
+      <div class="two-column">
+        <div class="field"><label for="event-type">Event type *</label><select id="event-type" name="eventType" [(ngModel)]="model['eventType']" required [attr.aria-invalid]="!!field('eventType')" aria-describedby="event-type-error"><option value="">Choose an event type</option><option *ngFor="let option of eventTypes" [value]="option.value">{{ option.label }}</option></select><span id="event-type-error" class="error">{{ field('eventType') }}</span></div>
+        <div class="field"><label for="performance-type">Performance type *</label><select id="performance-type" name="performanceType" [(ngModel)]="model['performanceType']" required [attr.aria-invalid]="!!field('performanceType')" aria-describedby="performance-error"><option value="">Choose a performance</option><option *ngFor="let option of performanceTypes" [value]="option.value">{{ option.label }}</option></select><span id="performance-error" class="error">{{ field('performanceType') }}</span></div>
+      </div>
+      <label class="check"><input type="checkbox" name="dateFlexible" [(ngModel)]="model['dateFlexible']" (ngModelChange)="dateChanged()" />The date is undecided or flexible</label>
+      <div class="two-column">
+        <div class="field" *ngIf="!model['dateFlexible']"><label for="event-date">Event date *</label><input id="event-date" type="date" name="eventDate" [(ngModel)]="model['eventDate']" required [attr.aria-invalid]="!!field('eventDate')" aria-describedby="date-error" /><span id="date-error" class="error">{{ field('eventDate') }}</span></div>
+        <div class="field"><label for="event-time">Approximate performance time (optional)</label><input id="event-time" type="time" name="eventTime" [(ngModel)]="model['eventTime']" [attr.aria-invalid]="!!field('eventTime')" aria-describedby="time-error" /><small>Local time at the event.</small><span id="time-error" class="error">{{ field('eventTime') }}</span></div>
+      </div>
+      <app-location-input name="eventLocation" [(ngModel)]="model['eventLocation']" [required]="true" inputId="booking-location" />
+      <span class="error" role="status">{{ field('eventLocation') }}</span>
+    </section>
+    <section *ngIf="type === 'joining-team'" aria-label="Joining the team details">
+      <div class="two-column">
+        <div class="field"><label for="current-age">Current age *</label><input id="current-age" type="number" inputmode="numeric" name="currentAge" [(ngModel)]="model['currentAge']" min="1" max="120" step="1" required [attr.aria-invalid]="!!field('currentAge')" aria-describedby="age-error" /><span id="age-error" class="error">{{ field('currentAge') }}</span></div>
+        <div class="field"><label for="interests">Areas of interest (optional)</label><select id="interests" name="areasOfInterest" [(ngModel)]="model['areasOfInterest']"><option value="">Choose an area of interest</option><option value="lion-dancing">Lion dancing</option><option value="drumming">Drumming / percussion</option><option value="both">Both</option><option value="unsure">Unsure</option></select><span class="error">{{ field('areasOfInterest') }}</span></div>
+      </div>
+    </section>
+    <section *ngIf="type === 'media'" aria-label="Media submission details">
+      <p>You can contribute anonymously. Share links to photographs or videos hosted on Google Drive, Dropbox, or another file-sharing service. Please make the files accessible for downloading. We do not automatically download or preview submitted links.</p>
+      <div class="field"><label for="download-links">Download links *</label><textarea id="download-links" name="downloadLinks" [(ngModel)]="model['downloadLinks']" rows="4" maxlength="20010" required spellcheck="false" [attr.aria-invalid]="!!field('downloadLinks')" aria-describedby="links-hint links-error"></textarea><small id="links-hint">One complete HTTPS link per line, up to 10 links.</small><span id="links-error" class="error">{{ field('downloadLinks') }}</span></div>
+      <div class="two-column">
+        <div class="field"><label for="associated-performance">Associated performance (optional)</label><input id="associated-performance" name="associatedPerformance" [(ngModel)]="model['associatedPerformance']" maxlength="300" /><span class="error">{{ field('associatedPerformance') }}</span></div>
+        <div class="field"><label for="photographer-credit">Photographer credit (optional)</label><input id="photographer-credit" name="photographerCredit" [(ngModel)]="model['photographerCredit']" maxlength="200" /><span class="error">{{ field('photographerCredit') }}</span></div>
+      </div>
+    </section>
+    <div class="field"><label for="inquiry-message">{{ type === 'general' ? 'Message *' : type === 'event-booking' ? 'Tell us more about your event (optional)' : 'Additional information (optional)' }}</label><textarea id="inquiry-message" name="message" [(ngModel)]="model['message']" rows="5" maxlength="5000" [required]="type === 'general'" [attr.aria-invalid]="!!field('message')" aria-describedby="message-hint message-error"></textarea><small id="message-hint" *ngIf="type === 'event-booking'">Include any relevant details about your event, venue, audience, or special requests.</small><span id="message-error" class="error">{{ field('message') }}</span></div>
+    <div *ngIf="type === 'media'"><label class="check"><input type="checkbox" name="publicationPermission" [(ngModel)]="model['publicationPermission']" required [attr.aria-invalid]="!!field('publicationPermission')" aria-describedby="consent-error" />{{ consentStatement }} *</label><span id="consent-error" class="error">{{ field('publicationPermission') }}</span></div>
+  </fieldset>
+  <div #challenge class="challenge"></div>
+  <p *ngIf="protectionStatus" class="protection-status" role="status">{{ protectionStatus }}</p>
+  <p class="privacy-note">Your information is used to respond to your inquiry. <a routerLink="/privacy">Privacy</a> · <a routerLink="/terms">Terms</a></p>
+  <button class="submit" type="submit" [disabled]="submitting || success || !configured || !token">{{ submitting ? 'Sending…' : 'Send inquiry' }}</button>
+</form>

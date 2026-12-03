@@ -1,46 +1,37 @@
-import { Component, HostListener, inject } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
-import { PLATFORM_ID } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { PUBLIC_LINKS } from '../../site.config';
 
 @Component({
-  selector: 'app-header',
-  standalone: true,
-  imports: [RouterLink, RouterLinkActive],
-  templateUrl: './header.component.html',
-  styleUrl: './header.component.scss'
+  selector: 'app-header', standalone: true, imports: [RouterLink, RouterLinkActive],
+  templateUrl: './header.component.html', styleUrl: './header.component.scss'
 })
 export class HeaderComponent {
-  private readonly platformId = inject(PLATFORM_ID);
-  private readonly isBrowser = isPlatformBrowser(this.platformId);
-  private readonly router = inject(Router);
-
-  isScrolled = false;
-  isHomeRoute = false;
-
-  readonly emailLink = 'mailto:lunarlionofficial@gmail.com';
-  readonly instagramLink = 'https://www.instagram.com/lunarliondance?igsh=MW9iMnU3eTJzMXc%3D&utm_source=qr';
-  readonly facebookLink = 'https://www.facebook.com/p/Lunar-Lion-Dance-100090115921222/';
+  private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
+  readonly links = PUBLIC_LINKS;
+  menuOpen = false;
 
   constructor() {
-    this.updateRouteState(this.router.url);
-
-    this.router.events.subscribe(event => {
-      if (event instanceof NavigationEnd) {
-        this.updateRouteState(event.urlAfterRedirects);
-      }
+    inject(Router).events.pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(event => {
+      if (event instanceof NavigationEnd) this.menuOpen = false;
     });
-
-    this.onWindowScroll();
   }
 
-  @HostListener('window:scroll')
-  onWindowScroll(): void {
-    this.isScrolled = this.isBrowser && window.scrollY > 24;
+  @HostListener('document:keydown.escape')
+  closeWithEscape(): void {
+    if (!this.menuOpen) return;
+    this.menuOpen = false;
+    this.element.nativeElement.querySelector<HTMLButtonElement>('.menu-toggle')?.focus();
   }
 
-  private updateRouteState(url: string): void {
-    const path = url.split('?')[0].split('#')[0];
-    this.isHomeRoute = path === '' || path === '/' || path === '/home';
+  @HostListener('document:click', ['$event'])
+  closeOutside(event: MouseEvent): void {
+    if (!this.element.nativeElement.contains(event.target as Node)) this.menuOpen = false;
+  }
+
+  @HostListener('focusout', ['$event'])
+  closeOnFocusExit(event: FocusEvent): void {
+    if (!this.element.nativeElement.contains(event.relatedTarget as Node)) this.menuOpen = false;
   }
 }

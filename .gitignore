@@ -8,6 +8,20 @@
 
 # Node
 /node_modules
+/.tools
+.wrangler/
+.dev.vars*
+.env*
+*.pem
+*.key
+*.p12
+*.pfx
+lunar-lion-dance-*.json
+*service-account*.json
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.db
 npm-debug.log
 yarn-error.log
 

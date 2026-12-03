@@ -26,5 +26,111 @@
     "assets/mediapool/vlcsnap-2026-02-22-12h31m34s528.png",
     "assets/mediapool/vlcsnap-2026-02-22-12h35m57s213.png",
     "assets/mediapool/winkywink.jpg"
-  ]
+  ],
+  "dimensions": {
+    "assets/mediapool/drummers.jpg": {
+      "height": 3898,
+      "width": 5847
+    },
+    "assets/mediapool/DSC_5963_Original.JPEG": {
+      "height": 1041,
+      "width": 1850
+    },
+    "assets/mediapool/DSC_6093_Original.JPEG": {
+      "height": 1474,
+      "width": 1891
+    },
+    "assets/mediapool/DSC_6661.JPG": {
+      "height": 5504,
+      "width": 8256
+    },
+    "assets/mediapool/DSC01513.JPEG": {
+      "height": 1080,
+      "width": 1616
+    },
+    "assets/mediapool/DSC02429.JPEG": {
+      "height": 1080,
+      "width": 1616
+    },
+    "assets/mediapool/DSC02430.JPEG": {
+      "height": 1080,
+      "width": 1616
+    },
+    "assets/mediapool/DSC02447.JPEG": {
+      "height": 1080,
+      "width": 1616
+    },
+    "assets/mediapool/DSC02504.JPEG": {
+      "height": 1080,
+      "width": 1616
+    },
+    "assets/mediapool/FullSizeRender.jpeg": {
+      "height": 4284,
+      "width": 5712
+    },
+    "assets/mediapool/IMG_1101.jpeg": {
+      "height": 4032,
+      "width": 2268
+    },
+    "assets/mediapool/IMG_1135.jpeg": {
+      "height": 3024,
+      "width": 4032
+    },
+    "assets/mediapool/IMG_4689.JPG": {
+      "height": 738,
+      "width": 1320
+    },
+    "assets/mediapool/IMG_4729.jpeg": {
+      "height": 4284,
+      "width": 5712
+    },
+    "assets/mediapool/IMG_5084.jpeg": {
+      "height": 4284,
+      "width": 5712
+    },
+    "assets/mediapool/IMG_5879.jpeg": {
+      "height": 3024,
+      "width": 4032
+    },
+    "assets/mediapool/monkisDEAD.jpg": {
+      "height": 3900,
+      "width": 5850
+    },
+    "assets/mediapool/performer.jpg": {
+      "height": 854,
+      "width": 1169
+    },
+    "assets/mediapool/stagelions.jpg": {
+      "height": 1080,
+      "width": 1616
+    },
+    "assets/mediapool/teamphoto.jpg": {
+      "height": 3999,
+      "width": 5333
+    },
+    "assets/mediapool/teamphoto.png": {
+      "width": 4284,
+      "height": 5712
+    },
+    "assets/mediapool/videoframe_540202.png": {
+      "width": 1920,
+      "height": 1080
+    },
+    "assets/mediapool/videoframe_616678.png": {
+      "width": 1920,
+      "height": 1080
+    },
+    "assets/mediapool/vlcsnap-2026-02-22-12h31m34s528.png": {
+      "width": 1920,
+      "height": 1080
+    },
+    "assets/mediapool/vlcsnap-2026-02-22-12h35m57s213.png": {
+      "width": 1920,
+      "height": 1080
+    },
+    "assets/mediapool/winkywink.jpg": {
+      "height": 1080,
+      "width": 1616
+    }
+  }
 }

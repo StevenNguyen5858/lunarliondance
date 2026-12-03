@@ -1,0 +1,17 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "lunarliondance-sync",
+  "main": "sync.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lunarliondance",
+      "database_id": "04f8ec7c-fcb4-4c87-8356-13c5b3a4c3ab",
+      "migrations_dir": "../migrations"
+    }
+  ]
+}

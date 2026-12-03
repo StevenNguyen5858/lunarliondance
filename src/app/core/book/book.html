@@ -9,7 +9,7 @@
   <section class="request-grid">
     <article class="request-card highlight">
       <h2>Festival Drum Showcase</h2>
-      <img class="card-image" src="assets/backdrops/drummers.jpg" />
+      <img class="card-image" src="assets/backdrops/drummers.jpg" alt="Lunar Lion Dance drummers performing" />
       <p>High energy ceremonial ensemble, festival drumline and percussion crew.</p>
       <ul>
         <li>Drum, gong, and cymbal performance.</li>
@@ -18,7 +18,7 @@
       </ul>
       <a
         class="cta"
-        [routerLink]="['/contact']"
+        [routerLink]="['/book']" fragment="booking-form"
         [queryParams]="{ reason: 'event-booking', performanceType: 'festival-drum-showcase' }">
         Book
       </a>
@@ -26,7 +26,7 @@
 
     <article class="request-card">
       <h2>Lion Dance</h2>
-      <img class="card-image" src="assets/backdrops/winkywink.jpg" />
+      <img class="card-image" src="assets/backdrops/winkywink.jpg" alt="A Lunar Lion Dance lion" />
       <p>Traditional lion dance performance accompanied by music.</p>
       <ul>
         <li>Acrobatic and martial performers dance alongside drum, gong, and cymbals to bless the location and attendees.</li>
@@ -35,7 +35,7 @@
       </ul>
       <a
         class="cta"
-        [routerLink]="['/contact']"
+        [routerLink]="['/book']" fragment="booking-form"
         [queryParams]="{ reason: 'event-booking', performanceType: 'lion-dance' }">
         Book
       </a>
@@ -43,18 +43,20 @@
 
     <article class="request-card">
       <h2>Other Requests</h2>
-      <img class="card-image" src="assets/backdrops/teamphoto.jpg" />
+      <img class="card-image" src="assets/backdrops/teamphoto.jpg" alt="The Lunar Lion Dance team" />
       <p>
         For custom ideas, workshops, and requests outside standard formats,
         send us your details and we will follow up.
       </p>
       <ul>
-        <li>If any special accomodations are needed for lion dancing or music showcases.</li>
+        <li>If any special accommodations are needed for lion dancing or music showcases.</li>
         <li>For any sponsorships, collaborations, or otherwise.</li>
       </ul>
       <a class="cta ghost" [routerLink]="['/contact']" [queryParams]="{ reason: 'other' }">Contact Us</a>
     </article>
   </section>
+
+  <section class="booking-form" id="booking-form"><h2>Request a Performance</h2><app-inquiry defaultType="event-booking" /></section>
 
   <section class="faq">
     <h2>Booking FAQ</h2>
@@ -62,7 +64,7 @@
     <h3>Cost and Payment</h3>
     <details>
       <summary>How are donations spent?</summary>
-      <p>Donations cover performance costs including travel expenses, equipment maintenace, and team meals.</p>
+      <p>Donations cover performance costs including travel expenses, equipment maintenance, and team meals.</p>
       <p>All contributions go directly towards supporting the team and no funds received from lion dancing are used for personal benefit.</p>
     </details>
 

@@ -1,23 +1,14 @@
-<header class="homebar" [class.at-top]="!isScrolled" [class.scrolled]="isScrolled" [class.home-route]="isHomeRoute">
-  <a class="logo-link" routerLink="/" aria-label="Lunar Lion Dance">
-    <img class="logo-icon" src="assets/lld.ico"/>
+<header class="homebar">
+  <a class="logo-link" routerLink="/" aria-label="Lunar Lion Dance home">
+    <img src="assets/lld.ico" alt="" width="36" height="36" />
+    <span>Lunar Lion Dance</span>
   </a>
-
-  <nav class="nav-links" aria-label="Primary">
-    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Home</a>
-    <a routerLink="/book" routerLinkActive="active">Book</a>
-    <a routerLink="/contact" routerLinkActive="active">Contact</a>
+  <button class="menu-toggle" type="button" [attr.aria-expanded]="menuOpen" aria-controls="primary-navigation" (click)="menuOpen = !menuOpen">
+    {{ menuOpen ? 'Close menu' : 'Menu' }}
+  </button>
+  <nav id="primary-navigation" class="nav-links" [class.open]="menuOpen" aria-label="Primary">
+    @for (link of links; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.exact }" ariaCurrentWhenActive="page">{{ link.label }}</a>
+    }
   </nav>
-
-  <div class="social-links">
-    <a class="icon-link" [href]="instagramLink" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-      <img src="assets/icons/instagram.svg"/>
-    </a>
-    <a class="icon-link" [href]="facebookLink" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-      <img src="assets/icons/facebook.svg"/>
-    </a>
-    <a class="icon-link" [href]="emailLink" aria-label="Email">
-      <img src="assets/icons/mail.svg"/>
-    </a>
-  </div>
 </header>

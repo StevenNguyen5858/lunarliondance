@@ -1,29 +1,18 @@
 <footer class="site-footer">
   <div class="footer-inner">
-    <a class="footer-brand" routerLink="/" aria-label="Lunar Lion Dance">
-      <img src="assets/lld.ico" />
+    <a class="footer-brand" routerLink="/">
+      <img src="assets/lld.ico" alt="" width="28" height="28" />
       <span>Lunar Lion Dance</span>
     </a>
-
     <nav class="footer-nav" aria-label="Footer">
-      <a routerLink="/">Home</a>
-      <a routerLink="/book">Book</a>
-      <a routerLink="/contact">Contact</a>
+      @for (link of links; track link.path) { <a [routerLink]="link.path">{{ link.label }}</a> }
     </nav>
-
     <div class="footer-social">
-      <a [href]="instagramLink" target="_blank" rel="noopener noreferrer">
-        <img src="assets/icons/instagram.svg" />
-        <span>@lunarliondance</span>
-      </a>
-      <a [href]="facebookLink" target="_blank" rel="noopener noreferrer">
-        <img src="assets/icons/facebook.svg" />
-        <span>Lunar Lion Dance</span>
-      </a>
-      <a [href]="emailLink">
-        <img src="assets/icons/mail.svg" />
-        <span>lunarlionofficial@gmail.com</span>
-      </a>
+      <a [href]="site.instagram" target="_blank" rel="noopener noreferrer"><img src="assets/icons/instagram.svg" alt="" width="20" height="20" />Instagram</a>
+      <a [href]="site.facebook" target="_blank" rel="noopener noreferrer"><img src="assets/icons/facebook.svg" alt="" width="20" height="20" />Facebook</a>
+      <a [href]="'mailto:' + site.email"><img src="assets/icons/mail.svg" alt="" width="20" height="20" />{{ site.email }}</a>
     </div>
+    <p>Sharing the art of lion dancing in Louisville, Kentucky.</p>
+    <p><a routerLink="/privacy">Privacy</a> · <a routerLink="/terms">Terms</a></p>
   </div>
 </footer>
