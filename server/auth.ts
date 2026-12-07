@@ -6,7 +6,7 @@ import { Env, HttpError } from './platform';
 
 export function createAuth(env: Env) {
   if (!env.DB || !env.SITE_URL || !env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32 || !env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) {
-    throw new HttpError(503, 'Discord sign-in has not been configured yet.', 'auth_unconfigured');
+    throw new HttpError(503, 'Discord sign-in is not available yet.', 'auth_unconfigured');
   }
   return betterAuth({
     database: drizzleAdapter(drizzle(env.DB), { provider: 'sqlite', schema, transaction: false }),

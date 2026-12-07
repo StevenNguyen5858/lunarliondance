@@ -19,7 +19,7 @@ function base64url(value: Uint8Array): string {
   return btoa(String.fromCharCode(...value)).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
 }
 async function accessToken(env: Env): Promise<string> {
-  if (!env.GOOGLE_CALENDAR_ID || !env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !env.GOOGLE_PRIVATE_KEY) throw new CalendarError('The team calendar has not been configured.', 503);
+  if (!env.GOOGLE_CALENDAR_ID || !env.GOOGLE_SERVICE_ACCOUNT_EMAIL || !env.GOOGLE_PRIVATE_KEY) throw new CalendarError('The team calendar is not available yet.', 503);
   if (tokenCache?.issuer === env.GOOGLE_SERVICE_ACCOUNT_EMAIL && tokenCache.expires > Date.now() + 60000) return tokenCache.token;
   const encoder = new TextEncoder();
   const issued = Math.floor(Date.now() / 1000);
@@ -28,9 +28,9 @@ async function accessToken(env: Env): Promise<string> {
   const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(pem), character => character.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, encoder.encode(input));
   const response = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${input}.${base64url(new Uint8Array(signature))}` }), signal: AbortSignal.timeout(15000) });
-  if (!response.ok) throw new CalendarError('Google Calendar authentication failed. Check the service account configuration.');
+  if (!response.ok) throw new CalendarError('Could not connect to the team calendar. Please contact a website administrator.');
   const result = await response.json() as { access_token?: string; expires_in?: number };
-  if (!result.access_token) throw new CalendarError('Google returned an invalid authentication response.');
+  if (!result.access_token) throw new CalendarError('Could not connect to Google Calendar. Please try again.');
   tokenCache = { issuer: env.GOOGLE_SERVICE_ACCOUNT_EMAIL, token: result.access_token, expires: Date.now() + (result.expires_in || 3600) * 1000 };
   return result.access_token;
 }
@@ -40,10 +40,10 @@ export async function googleRequest<T>(env: Env, path = '', options: { method?: 
   const response = await fetch(url, { method: options.method || 'GET', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(options.etag ? { 'If-Match': options.etag } : {}) }, ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }), signal: AbortSignal.timeout(20000) });
   if (!response.ok) {
     if (response.status === 412) throw new CalendarError('This event changed in Google Calendar. Refresh it before saving.', 409);
-    if (response.status === 410) throw new CalendarError('Calendar synchronization expired.', 410);
+    if (response.status === 410) throw new CalendarError('The calendar needs a full refresh.', 410);
     if (response.status === 404) throw new CalendarError('The event no longer exists in Google Calendar. Refresh the calendar.', 404);
-    if (response.status === 429 || response.status === 403) throw new CalendarError('Google Calendar is unavailable or its quota has been reached. Try again shortly.', 503);
-    throw new CalendarError('Google Calendar could not complete the operation. Your changes have not been confirmed.');
+    if (response.status === 429 || response.status === 403) throw new CalendarError('Google Calendar is busy or unavailable. Please try again shortly.', 503);
+    throw new CalendarError('Google Calendar could not complete your request. Refresh the calendar before trying again.');
   }
   if (response.status === 204) return undefined as T;
   return await response.json() as T;
@@ -51,11 +51,11 @@ export async function googleRequest<T>(env: Env, path = '', options: { method?: 
 export async function googleInstances(env:Env, id:string, from:string, to:string):Promise<GoogleEvent[]> {
   const items:GoogleEvent[]=[];let token:string|undefined;let count=0;
   do {
-    if(++count>100)throw new CalendarError('This recurring series exceeds the safe instance limit.');
+    if(++count>100)throw new CalendarError('This series has too many events to load. Please contact a website administrator.');
     const query=new URLSearchParams({maxResults:'2500',timeMin:from,timeMax:to,showDeleted:'true'});
     if(token)query.set('pageToken',token);
     const result=await googleRequest<GooglePage>(env,`/${encodeURIComponent(id)}/instances?${query}`);
-    if(!Array.isArray(result.items))throw new CalendarError('Google returned incomplete recurring event instances.');
+    if(!Array.isArray(result.items))throw new CalendarError('Could not load all events in this series. Please try again.');
     items.push(...result.items);token=result.nextPageToken;
   }while(token);
   return items;
@@ -66,10 +66,10 @@ async function pages(env: Env, query: URLSearchParams): Promise<{ items: GoogleE
   let nextSyncToken: string | undefined;
   let count = 0;
   do {
-    if (++count > 100) throw new CalendarError('The calendar exceeds the safe synchronization limit. Narrow the dedicated team calendar.');
+    if (++count > 100) throw new CalendarError('The team calendar has too many events to refresh. Please contact a website administrator.');
     if (pageToken) query.set('pageToken', pageToken); else query.delete('pageToken');
     const page = await googleRequest<GooglePage>(env, `?${query}`);
-    if (!Array.isArray(page.items)) throw new CalendarError('Google returned an incomplete calendar response.');
+    if (!Array.isArray(page.items)) throw new CalendarError('Could not load the complete calendar. Please try again.');
     items.push(...page.items);
     pageToken = page.nextPageToken;
     nextSyncToken = page.nextSyncToken;
@@ -98,7 +98,7 @@ export async function cacheOccurrences(env: Env, events: GoogleEvent[], generati
   const metadataIds = new Set(metadata.results.map(row => String(row['google_id'])));
   const statements: D1PreparedStatement[] = [];
   for (const event of events) {
-    if (!event.id) throw new CalendarError('An event has no Google identifier.');
+    if (!event.id) throw new CalendarError('Could not read an event from Google Calendar. Please refresh the calendar.');
     const key = occurrenceKey(event);
     const parent = event.recurringEventId || event.id;
     if (tombstones.has(key) || tombstones.has(parent)) continue;
@@ -113,7 +113,7 @@ export async function cacheOccurrences(env: Env, events: GoogleEvent[], generati
     }
     const start = googleStart(event);
     const end = event.end?.date || event.end?.dateTime;
-    if (!start || !end) throw new CalendarError('Google returned an event without a complete start and end.');
+    if (!start || !end) throw new CalendarError('An event in Google Calendar is missing its start or end time.');
     if (!metadataIds.has(parent)) {
       statements.push(env.DB.prepare('INSERT OR IGNORE INTO event_metadata(google_id) VALUES(?)').bind(parent));
       metadataIds.add(parent);
@@ -151,7 +151,7 @@ export async function syncCalendar(env: Env): Promise<void> {
       query.delete('syncToken');
       source = await pages(env, query);
     }
-    if (!source.token) throw new CalendarError('Google did not provide a complete synchronization token.');
+    if (!source.token) throw new CalendarError('The calendar refresh did not finish. Please try again.');
     const lower = new Date(); lower.setUTCFullYear(lower.getUTCFullYear() - 1);
     const upper = new Date(); upper.setUTCMonth(upper.getUTCMonth() + 18);
     const expanded = await pages(env, new URLSearchParams({ maxResults: '2500', showDeleted: 'true', singleEvents: 'true', timeMin: lower.toISOString(), timeMax: upper.toISOString(), timeZone: EVENT_TIME_ZONE }));
@@ -186,13 +186,13 @@ export async function syncCalendar(env: Env): Promise<void> {
     const missing = await env.DB.prepare("SELECT id FROM event_occurrences WHERE seen_generation<>? AND start_instant>=? AND start_instant<? AND status<>'canceled' LIMIT 1").bind(generation, lower.toISOString(), upper.toISOString()).first();
     if (missing) {
       await env.DB.prepare("UPDATE event_occurrences SET status='canceled' WHERE seen_generation<>? AND start_instant>=? AND start_instant<?").bind(generation, lower.toISOString(), upper.toISOString()).run();
-      await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind('Some previously known occurrences disappeared or a series was replaced. Their responses were preserved under canceled events; review before transferring anything.').run();
+      await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind('Some events were removed or replaced in Google Calendar. Their availability responses remain under canceled events. Please review them.').run();
     }
     await env.DB.prepare('UPDATE calendar_state SET sync_token=?,last_success=?,last_error=NULL WHERE id=1').bind(source.token, new Date().toISOString()).run();
     const incomplete=await env.DB.prepare("SELECT source_id,destination_id FROM calendar_operations WHERE stage='pending' AND created_at<? LIMIT 1").bind(new Date(Date.now()-180000).toISOString()).first<{source_id:string;destination_id:string|null}>();
-    if(incomplete)await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind(`A calendar operation needs review (${incomplete.source_id}, ${incomplete.destination_id||''}). Responses were preserved.`).run();
+    if(incomplete)await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind(`A calendar change needs review (${incomplete.source_id}, ${incomplete.destination_id||''}). Responses were preserved.`).run();
   } catch (error) {
-    await env.DB.prepare('UPDATE calendar_state SET last_error=? WHERE id=1').bind(error instanceof Error ? error.message : 'Calendar synchronization failed.').run();
+    await env.DB.prepare('UPDATE calendar_state SET last_error=? WHERE id=1').bind(error instanceof Error ? error.message : 'The calendar refresh failed.').run();
     throw error;
   } finally {
     await env.DB.prepare('UPDATE calendar_state SET lease_owner=NULL,lease_until=NULL WHERE id=1 AND lease_owner=?').bind(owner).run();

@@ -46,7 +46,7 @@ function inquiryFields(type: InquiryType): string[] {
   return [...COMMON.filter(key => type !== 'media' || key !== 'phone'), ...SPECIFIC[type]];
 }
 export function validateInquiry(input: unknown): Inquiry {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InquiryValidationError({ form: 'Invalid submission.' });
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InquiryValidationError({ form: 'We could not read this submission. Please try again.' });
   const raw = input as Record<string, unknown>;
   if (!INQUIRY_TYPES.includes(raw['type'] as InquiryType)) throw new InquiryValidationError({ type: 'Choose an inquiry type.' });
   const type = raw['type'] as InquiryType;
@@ -59,7 +59,7 @@ export function validateInquiry(input: unknown): Inquiry {
     if (value !== undefined && typeof value !== 'string') { fields[key] = 'Enter a valid value.'; return ''; }
     const clean = (typeof value === 'string' ? value : '').trim();
     if (required && clean.length < min) fields[key] = min > 1 ? `Please enter at least ${min} characters.` : 'This field is required.';
-    if (clean.length > max || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(clean)) fields[key] = `Use at most ${max} characters without control characters.`;
+    if (clean.length > max || /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(clean)) fields[key] = `Use up to ${max} characters of plain text.`;
     if (clean) out[key] = clean;
     return clean;
   };
@@ -89,7 +89,7 @@ export function validateInquiry(input: unknown): Inquiry {
     text('eventLocation', 500, true);
   }
   if (type === 'joining-team') {
-    if (typeof raw['currentAge'] !== 'number' || !Number.isInteger(raw['currentAge']) || raw['currentAge'] < 1 || raw['currentAge'] > 120) fields['currentAge'] = 'Enter a whole-number age from 1 to 120.';
+    if (typeof raw['currentAge'] !== 'number' || !Number.isInteger(raw['currentAge']) || raw['currentAge'] < 1 || raw['currentAge'] > 120) fields['currentAge'] = 'Enter your age as a whole number from 1 to 120.';
     else out['currentAge'] = raw['currentAge'];
     const interests = text('areasOfInterest', 30);
     if (interests && !INTERESTS.includes(interests)) fields['areasOfInterest'] = 'Choose an area of interest.';
@@ -100,13 +100,13 @@ export function validateInquiry(input: unknown): Inquiry {
     else {
       const clean: string[] = [];
       for (const link of links) {
-        if (typeof link !== 'string' || link.trim().length > 2000) { fields['downloadLinks'] = 'Each link must be a valid HTTPS URL of at most 2,000 characters.'; continue; }
+        if (typeof link !== 'string' || link.trim().length > 2000) { fields['downloadLinks'] = 'Each link must start with https:// and be no longer than 2,000 characters.'; continue; }
         try {
           const url = new URL(link.trim());
           if (url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.')) throw new Error();
           if (url.href.length > 2000) throw new Error();
           clean.push(url.href);
-        } catch { fields['downloadLinks'] = 'Use complete HTTPS download links without embedded credentials.'; }
+        } catch { fields['downloadLinks'] = 'Use complete HTTPS links without a username or password in the link.'; }
       }
       out['downloadLinks'] = [...new Set(clean)];
     }

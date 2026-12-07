@@ -1,9 +1,12 @@
 <nav class="inquiry-links" aria-label="Inquiry types">
-  <a routerLink="/book">Book a Performance</a><a routerLink="/join">Join the Team</a><a routerLink="/media">Share Media</a><a routerLink="/contact">General Inquiry</a>
+  @for (link of inquiryLinks; track link.path) {
+    <a class="action-link" [routerLink]="link.path" routerLinkActive="current" #navLink="routerLinkActive"
+      [class.secondary]="!navLink.isActive" [routerLinkActiveOptions]="linkMatch" ariaCurrentWhenActive="page">{{ link.label }}</a>
+  }
 </nav>
 <form (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting">
   <div #feedback tabindex="-1" class="feedback" [class.success]="success" [class.error]="error" role="status" aria-live="polite">
-    <p *ngIf="success">Thank you. Your inquiry has been recorded. <button type="button" (click)="another()">Send another inquiry</button></p>
+    <p *ngIf="success">{{ successMessage }} <button type="button" (click)="another()">Send another inquiry</button></p>
     <p *ngIf="error">{{ error }}</p>
     <ul *ngIf="error && errors && (field('consentVersion') || field('form'))"><li>{{ field('consentVersion') || field('form') }}</li></ul>
   </div>
@@ -38,10 +41,10 @@
       </div>
     </section>
     <section *ngIf="type === 'media'" aria-label="Media submission details">
-      <p>You can contribute anonymously. Share links to photographs or videos hosted on Google Drive, Dropbox, or another file-sharing service. Please make the files accessible for downloading. We do not automatically download or preview submitted links.</p>
-      <div class="field"><label for="download-links">Download links *</label><textarea id="download-links" name="downloadLinks" [(ngModel)]="model['downloadLinks']" rows="4" maxlength="20010" required spellcheck="false" [attr.aria-invalid]="!!field('downloadLinks')" aria-describedby="links-hint links-error"></textarea><small id="links-hint">One complete HTTPS link per line, up to 10 links.</small><span id="links-error" class="error">{{ field('downloadLinks') }}</span></div>
+      <p>Share Google Drive, Dropbox, or other download links. Make sure we can open and download the files. Your name and email are optional.</p>
+      <div class="field"><label for="download-links">Download links *</label><textarea id="download-links" name="downloadLinks" [(ngModel)]="model['downloadLinks']" rows="4" maxlength="20010" required spellcheck="false" [attr.aria-invalid]="!!field('downloadLinks')" aria-describedby="links-hint links-error"></textarea><small id="links-hint">One HTTPS link per line (up to 10).</small><span id="links-error" class="error">{{ field('downloadLinks') }}</span></div>
       <div class="two-column">
-        <div class="field"><label for="associated-performance">Associated performance (optional)</label><input id="associated-performance" name="associatedPerformance" [(ngModel)]="model['associatedPerformance']" maxlength="300" /><span class="error">{{ field('associatedPerformance') }}</span></div>
+        <div class="field"><label for="associated-performance">Which performance? (optional)</label><input id="associated-performance" name="associatedPerformance" [(ngModel)]="model['associatedPerformance']" maxlength="300" /><span class="error">{{ field('associatedPerformance') }}</span></div>
         <div class="field"><label for="photographer-credit">Photographer credit (optional)</label><input id="photographer-credit" name="photographerCredit" [(ngModel)]="model['photographerCredit']" maxlength="200" /><span class="error">{{ field('photographerCredit') }}</span></div>
       </div>
     </section>
@@ -50,6 +53,6 @@
   </fieldset>
   <div #challenge class="challenge"></div>
   <p *ngIf="protectionStatus" class="protection-status" role="status">{{ protectionStatus }}</p>
-  <p class="privacy-note">Your information is used to respond to your inquiry. <a routerLink="/privacy">Privacy</a> · <a routerLink="/terms">Terms</a></p>
+  <p class="privacy-note">Read our <a routerLink="/privacy">Privacy Policy</a> and <a routerLink="/terms">Terms of Use</a>.</p>
   <button class="submit" type="submit" [disabled]="submitting || success || !configured || !token">{{ submitting ? 'Sending…' : 'Send inquiry' }}</button>
 </form>

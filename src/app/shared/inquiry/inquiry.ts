@@ -1,7 +1,7 @@
 import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { AfterViewInit, Component, ElementRef, inject, Input, NgZone, OnDestroy, OnInit, PLATFORM_ID, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { CONSENT_STATEMENT, CONSENT_VERSION, EVENT_TYPES, InquiryType, INQUIRY_TYPES, InquiryValidationError, PERFORMANCE_TYPES, validateInquiry } from '../../../../shared/inquiry';
 import { LocationInputComponent } from '../location-input/location-input';
@@ -29,7 +29,7 @@ function loadTurnstile(): Promise<Turnstile> {
 }
 
 @Component({
-  selector: 'app-inquiry', standalone: true, imports: [CommonModule, FormsModule, RouterLink, LocationInputComponent],
+  selector: 'app-inquiry', standalone: true, imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive, LocationInputComponent],
   templateUrl: './inquiry.html', styleUrl: './inquiry.scss'
 })
 export class InquiryComponent implements OnInit, AfterViewInit, OnDestroy {
@@ -48,15 +48,23 @@ export class InquiryComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly eventTypes = EVENT_TYPES;
   readonly performanceTypes = PERFORMANCE_TYPES;
   readonly consentStatement = CONSENT_STATEMENT;
+  readonly inquiryLinks = [
+    { path: '/book', label: 'Book a Performance' },
+    { path: '/join', label: 'Join the Team' },
+    { path: '/media', label: 'Share Media' },
+    { path: '/contact', label: 'General Inquiry' }
+  ];
+  readonly linkMatch = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' } as const;
   type: InquiryType = 'general';
   model: Record<string, string | boolean> = this.emptyModel();
   errors: Record<string, string> = {};
   submitting = false;
   success = false;
   error = '';
-  protectionStatus = 'Loading spam protection…';
+  protectionStatus = 'Loading security check…';
   token = '';
   configured = false;
+  get successMessage(): string { return this.type === 'media' ? 'Thanks for sharing your media!' : "Thanks! We'll be in touch."; }
   ngOnInit(): void {
     this.type = this.defaultType;
     this.params = this.route.queryParamMap.subscribe(params => {
@@ -108,13 +116,14 @@ export class InquiryComponent implements OnInit, AfterViewInit, OnDestroy {
     try { inquiry = validateInquiry(this.payload()); }
     catch (error) {
       if (error instanceof InquiryValidationError) this.errors = error.fields;
-      this.error = 'Please check the fields below.';
+      this.error = 'Please check the highlighted fields.';
       this.focusFeedback(); return;
     }
-    if (!this.configured || !this.token) { this.error = 'Please complete the spam protection check before submitting.'; this.focusFeedback(); return; }
+    if (!this.configured || !this.token) { this.error = 'Please complete the security check.'; this.focusFeedback(); return; }
     const serialized = JSON.stringify(inquiry);
     if (this.sentPayload !== serialized || !this.submissionId) { this.submissionId = crypto.randomUUID(); this.sentPayload = serialized; }
     this.submitting = true;
+    let failureMessage = 'Something went wrong. Please try again.';
     try {
       const response = await fetch('/api/v1/inquiries', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', signal: AbortSignal.timeout(40000),
@@ -123,12 +132,13 @@ export class InquiryComponent implements OnInit, AfterViewInit, OnDestroy {
       const result = await response.json() as { success?: boolean; submissionId?: string; error?: string; fields?: Record<string, string> };
       if (!response.ok || result.success !== true || result.submissionId !== this.submissionId) {
         this.errors = result.fields || {};
-        throw new Error(result.error || 'We could not confirm your submission. Please try again.');
+        failureMessage = result.error || failureMessage;
+        throw new Error(failureMessage);
       }
       this.success = true;
       this.model = this.emptyModel();
-    } catch (error) {
-      this.error = error instanceof Error && error.name !== 'TimeoutError' && error.name !== 'AbortError' ? error.message : 'We could not confirm your submission. Your entries are still here. Please try again; retries do not create duplicate records.';
+    } catch {
+      this.error = failureMessage;
     } finally {
       this.submitting = false;
       this.token = '';
@@ -153,11 +163,11 @@ export class InquiryComponent implements OnInit, AfterViewInit, OnDestroy {
         this.widget = turnstile.render(this.challenge.nativeElement, {
           sitekey: config.turnstileSiteKey, action: 'inquiry', theme: 'light', size: 'flexible',
           callback: (token: string) => this.zone.run(() => { this.token = token; this.protectionStatus = ''; }),
-          'expired-callback': () => this.zone.run(() => { this.token = ''; this.protectionStatus = 'Please complete the spam protection check again.'; }),
-          'error-callback': () => this.zone.run(() => { this.token = ''; this.protectionStatus = 'Spam protection could not load. Please refresh or contact us by email.'; })
+          'expired-callback': () => this.zone.run(() => { this.token = ''; this.protectionStatus = 'The security check expired. Please try it again.'; }),
+          'error-callback': () => this.zone.run(() => { this.token = ''; this.protectionStatus = 'The security check could not load. Refresh this page or email us.'; })
         });
       });
-    } catch { if (!this.destroyed) this.zone.run(() => { this.protectionStatus = 'The form is temporarily unavailable. Please contact us by email or try again later.'; }); }
+    } catch { if (!this.destroyed) this.zone.run(() => { this.protectionStatus = 'This form is unavailable right now. Please try again later or email us.'; }); }
   }
   ngOnDestroy(): void { this.destroyed = true; this.params?.unsubscribe(); if (this.widget) this.turnstile?.remove(this.widget); }
 }

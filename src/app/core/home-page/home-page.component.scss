@@ -13,9 +13,9 @@
 .section h3 { margin-top: 0; }
 .section p { margin: 0 0 1rem; }
 .offerings, .invitations { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
-.offerings article { border-top: 2px solid var(--red); padding-top: 1rem; }
+.offerings article { display: flex; flex-direction: column; align-items: flex-start; border-top: 2px solid var(--red); padding-top: 1rem; }
+.offerings .action-link { margin-top: auto; }
 .section-about { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.5rem; align-items: start; }
 .section-image { width: 100%; height: auto; border-radius: 6px; }
-.events-section { margin-bottom: 0; }
 .invitations { border-top: 1px solid #ddd; padding-top: 2rem; }
 @media (max-width: 720px) { .section-about, .offerings, .invitations { grid-template-columns: 1fr; } .hero { min-height: 32rem; } .content-shell { padding-top: 2rem; } }

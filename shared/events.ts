@@ -55,27 +55,27 @@ export interface RosterMember { discordId: string; displayName: string; response
 
 export function recurrenceRule(value: Recurrence | null, allDay = false): string[] {
   if (!value) return [];
-  if (!['DAILY', 'WEEKLY', 'MONTHLY'].includes(value.frequency) || !Number.isInteger(value.interval) || value.interval < 1 || value.interval > 365) throw new Error('Choose a valid recurrence interval.');
+  if (!['DAILY', 'WEEKLY', 'MONTHLY'].includes(value.frequency) || !Number.isInteger(value.interval) || value.interval < 1 || value.interval > 365) throw new Error('Enter a repeat interval from 1 to 365.');
   const parts = [`FREQ=${value.frequency}`, `INTERVAL=${value.interval}`];
   if (value.weekdays?.length) {
-    if (value.weekdays.some(day => !['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'].includes(day))) throw new Error('Choose valid recurrence weekdays.');
+    if (value.weekdays.some(day => !['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'].includes(day))) throw new Error('Choose the days this event repeats.');
     if (value.monthWeek !== undefined) {
-      if (![1, 2, 3, 4, -1].includes(value.monthWeek) || value.weekdays.length !== 1 || value.frequency !== 'MONTHLY') throw new Error('Choose one weekday and a valid monthly week.');
+      if (![1, 2, 3, 4, -1].includes(value.monthWeek) || value.weekdays.length !== 1 || value.frequency !== 'MONTHLY') throw new Error('Choose one weekday and which week of the month it repeats.');
       parts.push(`BYDAY=${value.monthWeek}${value.weekdays[0]}`);
     } else parts.push(`BYDAY=${[...new Set(value.weekdays)].join(',')}`);
   }
   if (value.monthDay !== undefined) {
-    if (!Number.isInteger(value.monthDay) || value.monthDay < 1 || value.monthDay > 31 || value.monthWeek !== undefined) throw new Error('Choose a valid monthly date.');
+    if (!Number.isInteger(value.monthDay) || value.monthDay < 1 || value.monthDay > 31 || value.monthWeek !== undefined) throw new Error('Choose a valid day of the month.');
     parts.push(`BYMONTHDAY=${value.monthDay}`);
   }
-  if (value.count !== undefined && value.until) throw new Error('Choose one recurrence ending.');
+  if (value.count !== undefined && value.until) throw new Error('Choose either an end date or a number of events.');
   if (value.count !== undefined) {
-    if (!Number.isInteger(value.count) || value.count < 1 || value.count > 10000) throw new Error('Choose between 1 and 10,000 occurrences.');
+    if (!Number.isInteger(value.count) || value.count < 1 || value.count > 10000) throw new Error('Enter between 1 and 10,000 events.');
     parts.push(`COUNT=${value.count}`);
   }
   if (value.until) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value.until) || !Number.isFinite(Date.parse(value.until))) throw new Error('Choose a valid recurrence end date.');
-    if (new Date(`${value.until}T00:00:00Z`).toISOString().slice(0,10) !== value.until) throw new Error('Choose a valid recurrence end date.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value.until) || !Number.isFinite(Date.parse(value.until))) throw new Error('Choose a valid end date for the repeating events.');
+    if (new Date(`${value.until}T00:00:00Z`).toISOString().slice(0,10) !== value.until) throw new Error('Choose a valid end date for the repeating events.');
     if (allDay) parts.push(`UNTIL=${value.until.replace(/-/g, '')}`);
     else {
       const nextDay = new Date(`${value.until}T00:00:00Z`); nextDay.setUTCDate(nextDay.getUTCDate() + 1);

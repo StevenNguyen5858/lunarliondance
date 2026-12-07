@@ -45,23 +45,23 @@ export function json(data: unknown, status = 200, headers: Record<string, string
 export function errorResponse(error: unknown): Response {
   if (error instanceof HttpError) return json({ error: error.message, code: error.code }, error.status);
   console.error('API operation failed', error instanceof Error ? error.message : 'Unknown failure');
-  return json({ error: 'The service could not complete this request. Please try again.', code: 'service_error' }, 503);
+  return json({ error: 'We could not complete your request. Please try again.', code: 'service_error' }, 503);
 }
 
 export function assertSameOrigin(request: Request, env: Env): void {
   const origin = request.headers.get('Origin');
   const expected = new URL(env.SITE_URL).origin;
   if (!origin || origin !== expected || new URL(request.url).origin !== expected) {
-    throw new HttpError(403, 'This request must come from the website.', 'invalid_origin');
+    throw new HttpError(403, 'Please submit from this website.', 'invalid_origin');
   }
 }
 
 export async function readJson<T = Record<string, unknown>>(request: Request, maxBytes = 32768): Promise<T> {
   if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) {
-    throw new HttpError(415, 'Send JSON data.', 'invalid_content_type');
+    throw new HttpError(415, 'We could not read this request. Refresh the page and try again.', 'invalid_content_type');
   }
   if (Number(request.headers.get('Content-Length') || 0) > maxBytes) throw new HttpError(413, 'The request is too large.');
-  if (!request.body) throw new HttpError(400, 'Request data is missing.');
+  if (!request.body) throw new HttpError(400, 'Nothing was sent. Please try again.');
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -81,7 +81,7 @@ export async function readJson<T = Record<string, unknown>>(request: Request, ma
     return value as T;
   } catch (error) {
     if (error instanceof HttpError) throw error;
-    throw new HttpError(400, 'Request data is not valid JSON.', 'invalid_json');
+    throw new HttpError(400, 'We could not read this request. Refresh the page and try again.', 'invalid_json');
   }
 }
 

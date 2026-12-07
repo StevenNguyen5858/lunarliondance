@@ -18,7 +18,7 @@ export function requirePermissions(actor: Actor | null, ...permissions: Permissi
 }
 
 async function discordRequest<T>(env: Env, path: string): Promise<T> {
-  if (!env.DISCORD_BOT_TOKEN || !SNOWFLAKE.test(env.DISCORD_GUILD_ID || '')) throw new HttpError(503, 'Discord member synchronization has not been configured.', 'discord_unconfigured');
+  if (!env.DISCORD_BOT_TOKEN || !SNOWFLAKE.test(env.DISCORD_GUILD_ID || '')) throw new HttpError(503, 'Discord member refresh is not available yet.', 'discord_unconfigured');
   for (let attempt = 0; attempt < 3; attempt++) {
     const response = await fetch(`https://discord.com/api/v10${path}`, {
       headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, Accept: 'application/json' },
@@ -29,21 +29,21 @@ async function discordRequest<T>(env: Env, path: string): Promise<T> {
       const body = await response.json() as { retry_after?: number };
       const wait = Number(body.retry_after ?? 1);
       if (attempt < 2 && wait <= 3) { await new Promise(resolve => setTimeout(resolve, Math.max(0.1, wait) * 1000)); continue; }
-      throw new HttpError(503, 'Discord is limiting requests. Please try again shortly.', 'discord_rate_limited');
+      throw new HttpError(503, 'Discord is busy. Please try again shortly.', 'discord_rate_limited');
     }
     if (response.status >= 500 && attempt < 2) { await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1))); continue; }
-    if (!response.ok) throw new HttpError(503, 'Discord could not verify current server membership.', 'discord_unavailable');
+    if (!response.ok) throw new HttpError(503, 'Could not check your Discord membership. Please try again.', 'discord_unavailable');
     return response.json() as Promise<T>;
   }
   throw new HttpError(503, 'Discord is temporarily unavailable.');
 }
 
 function validateRole(role: DiscordRole): void {
-  if (!role || !SNOWFLAKE.test(role.id) || typeof role.name !== 'string') throw new HttpError(503, 'Discord returned invalid roles.');
+  if (!role || !SNOWFLAKE.test(role.id) || typeof role.name !== 'string') throw new HttpError(503, 'Could not load Discord roles. Please try again.');
 }
 function validateMember(member: DiscordMember): void {
   if (!member?.user || !SNOWFLAKE.test(member.user.id) || typeof member.user.username !== 'string' || !Array.isArray(member.roles) || member.roles.some(role => !SNOWFLAKE.test(role))) {
-    throw new HttpError(503, 'Discord returned invalid member data.');
+    throw new HttpError(503, 'Could not load Discord member details. Please try again.');
   }
 }
 function memberName(member: DiscordMember): string { return member.nick || member.user.global_name || member.user.username; }
@@ -75,7 +75,7 @@ export async function rosterEvidence(env: Env, at: string): Promise<{ reliable: 
   const observation = await env.DB.prepare('SELECT observed_at FROM discord_sync_observations WHERE observed_at<=? ORDER BY observed_at DESC LIMIT 1')
     .bind(at).first<{ observed_at: string }>();
   const reliable = Boolean(observation && Date.parse(at) - Date.parse(observation.observed_at) <= 600000);
-  return { reliable, issue: reliable ? null : 'Discord membership was not observed within ten minutes before this event. Historical membership cannot be reconstructed reliably; retained names reflect the last observed roster.' };
+  return { reliable, issue: reliable ? null : 'Historical membership data is incomplete for this event.' };
 }
 
 function historyStatements(env: Env, members: ActiveMember[], timestamp: string): D1PreparedStatement[] {
@@ -98,25 +98,25 @@ export async function syncDiscord(env: Env): Promise<void> {
   const lockUntil = new Date(Date.now() + 180000).toISOString();
   const acquired = await env.DB.prepare(`UPDATE sync_state SET locked_until=?,last_attempt=? WHERE name='discord' AND (locked_until IS NULL OR locked_until<?)`)
     .bind(lockUntil, now, now).run();
-  if (!acquired.meta.changes) throw new HttpError(409, 'Discord synchronization is already running.', 'sync_in_progress');
+  if (!acquired.meta.changes) throw new HttpError(409, 'Discord member refresh is already running.', 'sync_in_progress');
   try {
     const roles = await discordRequest<DiscordRole[]>(env, `/guilds/${env.DISCORD_GUILD_ID}/roles`);
-    if (!Array.isArray(roles) || roles.length === 0) throw new HttpError(503, 'Discord returned an incomplete role list.');
+    if (!Array.isArray(roles) || roles.length === 0) throw new HttpError(503, 'Could not load all Discord roles. Please try again.');
     roles.forEach(validateRole);
     const members: DiscordMember[] = [];
     let after = '0';
     for (let page = 0; page < 100; page++) {
       const batch = await discordRequest<DiscordMember[]>(env, `/guilds/${env.DISCORD_GUILD_ID}/members?limit=1000&after=${after}`);
-      if (!Array.isArray(batch)) throw new HttpError(503, 'Discord returned an invalid member list.');
+      if (!Array.isArray(batch)) throw new HttpError(503, 'Could not load Discord members. Please try again.');
       batch.forEach(validateMember);
       members.push(...batch);
       if (batch.length < 1000) break;
       const cursor = batch[batch.length - 1].user.id;
-      if (BigInt(cursor) <= BigInt(after) || page === 99) throw new HttpError(503, 'Discord member pagination did not complete.');
+      if (BigInt(cursor) <= BigInt(after) || page === 99) throw new HttpError(503, 'Discord member refresh did not finish. Please try again.');
       after = cursor;
     }
     // An installed bot is always a server member; an empty result is not a valid snapshot.
-    if (!members.length || new Set(members.map(member => member.user.id)).size !== members.length) throw new HttpError(503, 'Discord returned an incomplete member list.');
+    if (!members.length || new Set(members.map(member => member.user.id)).size !== members.length) throw new HttpError(503, 'Could not load all Discord members. Please try again.');
     const validRoles = new Set(roles.map(role => role.id));
     const grants = await permissionGrants(env);
     const active = members.filter(member => !member.user.bot && effectivePermissions([...member.roles, env.DISCORD_GUILD_ID], grants, validRoles).includes('member.active'))
@@ -154,7 +154,7 @@ export async function getActor(request: Request, env: Env, options: { sensitive?
   if (!session) return null;
   const account = await env.DB.prepare(`SELECT account_id FROM auth_account WHERE user_id=? AND provider_id='discord'`)
     .bind(session.user.id).first<{ account_id: string }>();
-  if (!account || !SNOWFLAKE.test(account.account_id)) throw new HttpError(403, 'This session is not linked to a Discord identity.');
+  if (!account || !SNOWFLAKE.test(account.account_id)) throw new HttpError(403, 'Please sign in with Discord again.');
   const discordId = account.account_id;
   const state = await env.DB.prepare(`SELECT last_success FROM sync_state WHERE name='discord'`).first<{ last_success: string | null }>();
   const recent = state?.last_success && Date.now() - Date.parse(state.last_success) < 300000;
@@ -164,13 +164,13 @@ export async function getActor(request: Request, env: Env, options: { sensitive?
   let bot = false;
   if (options.sensitive || !recent) {
     const remoteRoles = await discordRequest<DiscordRole[]>(env, `/guilds/${env.DISCORD_GUILD_ID}/roles`);
-    if (!Array.isArray(remoteRoles) || remoteRoles.length === 0) throw new HttpError(503, 'Discord roles could not be verified.');
+    if (!Array.isArray(remoteRoles) || remoteRoles.length === 0) throw new HttpError(503, 'Could not check your Discord roles. Please try again.');
     remoteRoles.forEach(validateRole);
     validRoles = new Set(remoteRoles.map(role => role.id));
     try {
       const member = await discordRequest<DiscordMember>(env, `/guilds/${env.DISCORD_GUILD_ID}/members/${discordId}`);
       validateMember(member);
-      if (member.user.id !== discordId) throw new HttpError(503, 'Discord returned a different member identity.');
+      if (member.user.id !== discordId) throw new HttpError(503, 'Could not verify your Discord account. Please try again.');
       roles = [...member.roles, env.DISCORD_GUILD_ID];
       displayName = memberName(member);
       bot = Boolean(member.user.bot);
@@ -196,7 +196,7 @@ export async function getActor(request: Request, env: Env, options: { sensitive?
 export async function handleDiscordRoutes(request: Request, env: Env, path: string, actor: Actor | null): Promise<Response | null> {
   if (!path.startsWith('/admin/')) return null;
   requirePermissions(actor, 'portal.access', 'calendar.read');
-  if (!actor.isAdmin) throw new HttpError(403, 'Only the protected website administrator role can manage permissions.');
+  if (!actor.isAdmin) throw new HttpError(403, 'Only website administrators can manage permissions.');
   if (path === '/admin/roles' && request.method === 'GET') {
     const rows = await env.DB.prepare('SELECT role_id AS id,name,color,position FROM discord_roles WHERE present=1 ORDER BY position DESC').all<{id:string;name:string;color:number;position:number}>();
     const grants = await permissionGrants(env);
@@ -209,7 +209,7 @@ export async function handleDiscordRoutes(request: Request, env: Env, path: stri
     const body = await readJson<{permissions: unknown}>(request);
     if (Object.keys(body).some(key => key !== 'permissions') || !Array.isArray(body.permissions) || body.permissions.some(value => !PERMISSIONS.includes(value as Permission))) throw new HttpError(400, 'Select valid permissions.');
     const exists = await env.DB.prepare('SELECT role_id FROM discord_roles WHERE role_id=? AND present=1').bind(roleId).first();
-    if (!exists) throw new HttpError(404, 'This Discord role no longer exists. Refresh Discord data.');
+    if (!exists) throw new HttpError(404, 'This Discord role no longer exists. Refresh the role list.');
     const permissions = [...new Set(body.permissions as Permission[])];
     await env.DB.batch([
       env.DB.prepare('DELETE FROM role_permissions WHERE role_id=?').bind(roleId),

@@ -39,7 +39,7 @@ function text(value: unknown, label: string, max: number, required = false): str
 }
 export function validateEvent(input: Record<string, unknown>): EventInput {
   const fields = ['title','type','status','start','end','allDay','location','instructions','arrival','recurrence','visibility','publicTitle','publicLocation','publicDescription','rsvpEnabled','rsvpClosed','rsvpDeadline'];
-  if (Object.keys(input).some(key => !fields.includes(key))) throw new HttpError(400, 'The event contains an unsupported field.');
+  if (Object.keys(input).some(key => !fields.includes(key))) throw new HttpError(400, 'Some event details could not be read. Refresh the page and try again.');
   const data: EventInput = {
     title: text(input['title'], 'Event name', 200, true), type: (input['type'] || 'other') as EventInput['type'],
     status: (input['status'] || 'confirmed') as EventInput['status'], start: text(input['start'], 'Start', 40, true), end: text(input['end'], 'End', 40, true),
@@ -50,16 +50,16 @@ export function validateEvent(input: Record<string, unknown>): EventInput {
     rsvpEnabled: input['rsvpEnabled'] !== false, rsvpClosed: input['rsvpClosed'] === true, rsvpDeadline: text(input['rsvpDeadline'] ?? '', 'RSVP deadline', 40),
   };
   if (!['performance','practice','other'].includes(data.type) || !['confirmed','tentative','canceled'].includes(data.status) || !['members','public'].includes(data.visibility)) throw new HttpError(400, 'Choose a valid type, status, and visibility.');
-  for (const key of ['allDay','rsvpEnabled','rsvpClosed']) if (input[key] !== undefined && typeof input[key] !== 'boolean') throw new HttpError(400, 'Event settings must be true or false.');
+  for (const key of ['allDay','rsvpEnabled','rsvpClosed']) if (input[key] !== undefined && typeof input[key] !== 'boolean') throw new HttpError(400, 'Some event settings could not be read. Refresh the page and try again.');
   try {
-    if (data.allDay && (!/^\d{4}-\d{2}-\d{2}$/.test(data.start) || !/^\d{4}-\d{2}-\d{2}$/.test(data.end))) throw new Error('All-day events require dates; the end date is exclusive.');
+    if (data.allDay && (!/^\d{4}-\d{2}-\d{2}$/.test(data.start) || !/^\d{4}-\d{2}-\d{2}$/.test(data.end))) throw new Error('Enter valid start and end dates for the all-day event.');
     if (louisvilleInstant(data.end) <= louisvilleInstant(data.start)) throw new Error('The event must end after it starts.');
     if (!data.allDay && (data.start.length <= 10 || data.end.length <= 10)) throw new Error('Timed events require a start and end time.');
     if (data.arrival) louisvilleInstant(data.arrival);
     if (data.rsvpDeadline) louisvilleInstant(data.rsvpDeadline);
     recurrenceRule(data.recurrence, data.allDay);
   } catch (error) { throw new HttpError(400, error instanceof Error ? error.message : 'Enter valid dates.'); }
-  if (data.visibility === 'public' && !data.publicTitle) throw new HttpError(400, 'Enter a separate public title before publishing this event.');
+  if (data.visibility === 'public' && !data.publicTitle) throw new HttpError(400, 'Enter a public title before publishing this event.');
   return data;
 }
 function googleBody(data: EventInput): Partial<GoogleEvent> {
@@ -109,7 +109,7 @@ export async function freezeRosters(env: Env): Promise<void> {
       LEFT JOIN event_responses r ON r.event_id=e.id AND r.discord_id=h.discord_id WHERE ${applicable}`).bind(now,now,now),
     env.DB.prepare(`UPDATE event_occurrences AS e SET frozen_at=${at},snapshot_issue=
       CASE WHEN EXISTS(SELECT 1 FROM discord_sync_observations o WHERE o.observed_at<=${at} AND o.observed_at>=strftime('%Y-%m-%dT%H:%M:%fZ',${at},'-10 minutes'))
-      THEN NULL ELSE 'Discord membership was not observed near this event. This historical roster reflects only membership known at the time.' END WHERE ${applicable}`).bind(now,now,now,now),
+      THEN NULL ELSE 'Historical membership data is incomplete for this event.' END WHERE ${applicable}`).bind(now,now,now,now),
   ]);
 }
 export async function availabilityRoster(env: Env, row: Row): Promise<RosterMember[]> {
@@ -130,7 +130,7 @@ export async function setOwnAvailability(env: Env, actor: Actor, id: string, res
   if(String(row['start_instant'])<=new Date().toISOString()){
     if(!row['frozen_at'])await freezeRosters(env);
     const eligible=await env.DB.prepare('SELECT discord_id FROM event_rosters WHERE event_id=? AND discord_id=?').bind(id,actor.discordId).first();
-    if(!eligible)throw new HttpError(403,'You were not in this event’s historical availability roster.');
+    if(!eligible)throw new HttpError(403,'You were not on the team roster for this event.');
   }
   // Identity is supplied only by authenticated server context. No target member ID is accepted.
   const now=new Date().toISOString();
@@ -142,13 +142,13 @@ export async function setOwnAvailability(env: Env, actor: Actor, id: string, res
 }
 function scopeValue(value: unknown): EventScope {
   if (value === undefined) return 'occurrence';
-  if (!['occurrence','following','series'].includes(String(value))) throw new HttpError(400, 'Choose the affected recurrence scope.');
+  if (!['occurrence','following','series'].includes(String(value))) throw new HttpError(400, 'Choose which events this change applies to.');
   return value as EventScope;
 }
 async function mutationLease<T>(env: Env, action: () => Promise<T>): Promise<T> {
   const owner = crypto.randomUUID();
   const lease = await env.DB.prepare('UPDATE calendar_state SET lease_owner=?,lease_until=? WHERE id=1 AND (lease_until IS NULL OR lease_until<?) RETURNING id').bind(owner, new Date(Date.now() + 180000).toISOString(), new Date().toISOString()).first();
-  if (!lease) throw new HttpError(409, 'The calendar is synchronizing. Try again in a moment.');
+  if (!lease) throw new HttpError(409, 'The calendar is updating. Try again in a moment.');
   try { return await action(); }
   finally { await env.DB.prepare('UPDATE calendar_state SET lease_owner=NULL,lease_until=NULL WHERE id=1 AND lease_owner=?').bind(owner).run(); }
 }
@@ -160,15 +160,15 @@ async function sourceEvent(env: Env, row: Row, scope: EventScope): Promise<Googl
   let cachedEvent = JSON.parse(String(row['raw_json'])) as GoogleEvent;
   if (scope !== 'occurrence' && row['series_id']) {
     const cached = await env.DB.prepare('SELECT json FROM calendar_sources WHERE google_id=?').bind(id).first<{json:string}>();
-    if (!cached) throw new HttpError(409, 'The recurring series needs synchronization before it can be changed.');
+    if (!cached) throw new HttpError(409, 'Refresh the calendar before changing this series.');
     cachedEvent = JSON.parse(cached.json) as GoogleEvent;
     etag = cachedEvent.etag || '';
   }
-  if (!etag || source.etag !== etag) throw new HttpError(409, 'This event changed in Google Calendar. Synchronize and reopen the event before saving.');
+  if (!etag || source.etag !== etag) throw new HttpError(409, 'This event changed in Google Calendar. Refresh the calendar and reopen the event before saving.');
   return {...cachedEvent,...source,start:source.start||cachedEvent.start,end:source.end||cachedEvent.end,recurrence:source.recurrence||cachedEvent.recurrence};
 }
 export function trimRule(rules: string[] | undefined, cutoff: string): string[] {
-  if (!rules?.length || rules.length !== 1 || !rules[0].startsWith('RRULE:')) throw new HttpError(409, 'This Google Calendar series has complex recurrence. Edit the series in Google Calendar, then synchronize.');
+  if (!rules?.length || rules.length !== 1 || !rules[0].startsWith('RRULE:')) throw new HttpError(409, 'Edit this repeat pattern in Google Calendar, then refresh the team calendar.');
   let until:string;
   if (/^\d{4}-\d{2}-\d{2}$/.test(cutoff)) {
     const day = new Date(`${cutoff}T00:00:00Z`);day.setUTCDate(day.getUTCDate()-1);until=day.toISOString().slice(0,10).replace(/-/g,'');
@@ -200,7 +200,7 @@ async function remapShiftedSeries(env:Env, source:GoogleEvent, updated:GoogleEve
   for(const {item,next} of assignments)statements.push(env.DB.prepare('UPDATE event_occurrences SET google_id=?,occurrence_key=?,original_start=?,metadata_id=? WHERE id=?').bind(next!.id,occurrenceKey(next!),next!.originalStartTime?.date||next!.originalStartTime?.dateTime||googleStart(next!),updated.id,item['id']));
   await env.DB.batch(statements);
   await cacheOccurrences(env,replacements,crypto.randomUUID());
-  if(assignments.length<old.results.length)await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind('Some rescheduled occurrences could not be matched safely. Their original availability responses are preserved under canceled events.').run();
+  if(assignments.length<old.results.length)await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind('Some rescheduled events could not be matched. Their availability responses remain under canceled events.').run();
 }
 async function splitFollowing(env: Env, row: Row, data: EventInput): Promise<GoogleEvent> {
   const source = await sourceEvent(env, row, 'series');
@@ -221,7 +221,7 @@ async function splitFollowing(env: Env, row: Row, data: EventInput): Promise<Goo
   try { await googleRequest(env, `/${source.id}`, { method: 'PATCH', etag: source.etag, body: { recurrence: before } }); }
   catch (error) {
     try { await googleRequest(env, `/${created.id}`, { method: 'DELETE' }); }
-    catch { await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind(`A split could not be rolled back. Review Google series ${created.id} and ${source.id}.`).run(); }
+    catch { await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind(`A series change could not be undone. Check Google Calendar series ${created.id} and ${source.id}.`).run(); }
     await env.DB.prepare('UPDATE calendar_operations SET stage=?,error=? WHERE id=?').bind('failed', error instanceof Error ? error.message : 'Split failed', operationId).run();
     throw error;
   }
@@ -251,7 +251,7 @@ async function splitFollowing(env: Env, row: Row, data: EventInput): Promise<Goo
       matched.push(newEvent);
     }
   } else if (!aligned || old.results.length > replacement.length) {
-    await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind('A series split changed its recurrence pattern or length. Responses for unmatched old occurrences remain preserved under canceled events.').run();
+    await env.DB.prepare('UPDATE calendar_state SET issue=? WHERE id=1').bind('The series repeat pattern or length changed. Availability responses for unmatched events remain under canceled events.').run();
   }
   if(mapping.length)await env.DB.batch(mapping);
   if(matched.length)await cacheOccurrences(env,matched,operationId);
@@ -307,7 +307,7 @@ export async function handleEventRoutes(request: Request, env: Env, path: string
     requirePermissions(actor, 'event.create');
     const body = await readJson<{event:Record<string,unknown>;submissionId:string}>(request);
     const data = validateEvent(body.event || {});
-    if (!/^[a-f0-9]{32}$/.test(body.submissionId || '')) throw new HttpError(400, 'A valid event submission identifier is required.');
+    if (!/^[a-f0-9]{32}$/.test(body.submissionId || '')) throw new HttpError(400, 'Please reopen the event form and try again.');
     if (data.status === 'canceled') requirePermissions(actor, 'event.delete');
     if (!data.rsvpEnabled || data.rsvpClosed || data.rsvpDeadline) requirePermissions(actor, 'rsvp.manage');
     const created = await mutationLease(env, async () => {
@@ -320,7 +320,7 @@ export async function handleEventRoutes(request: Request, env: Env, path: string
         // Google IDs make retries idempotent; a timed-out insert is resolved by reading the same identifier.
         try {
           event = await googleRequest<GoogleEvent>(env, `/${body.submissionId}`);
-          if (event.extendedProperties?.private?.['lunarCreator'] !== actor.discordId || event.extendedProperties?.private?.['lunarSubmission'] !== body.submissionId || event.extendedProperties?.private?.['lunarPayload']!==payloadHash) throw new HttpError(409, 'This submission was already used for different event details. Open the existing event or start a new event.');
+          if (event.extendedProperties?.private?.['lunarCreator'] !== actor.discordId || event.extendedProperties?.private?.['lunarSubmission'] !== body.submissionId || event.extendedProperties?.private?.['lunarPayload']!==payloadHash) throw new HttpError(409, 'This event was already submitted with different details. Open the existing event or start a new one.');
         }
         catch (readError) { if(readError instanceof HttpError && readError.status===409)throw readError;throw error; }
       }
@@ -396,7 +396,7 @@ export async function handleEventRoutes(request: Request, env: Env, path: string
       if (scope === 'occurrence' && row['series_id']) delete patch.recurrence;
       if (scope === 'series' && row['series_id']) {
         const originalRecurrence=parseRecurrence(source.recurrence);
-        if(source.recurrence?.length && !originalRecurrence)throw new HttpError(409,'This imported recurrence pattern must be edited in Google Calendar. Individual occurrences can still be edited here.');
+        if(source.recurrence?.length && !originalRecurrence)throw new HttpError(409,'Edit this repeat pattern in Google Calendar. You can still edit individual events here.');
         if(data.recurrence)patch.recurrence=[...recurrenceRule(data.recurrence,data.allDay),...(source.recurrence||[]).filter(rule=>!rule.startsWith('RRULE:'))];
         const start = shiftSeriesTime(googleStart(source), String(row['start']), data.start, data.allDay);
         const end = shiftSeriesTime(source.end?.date || source.end?.dateTime || '', String(row['end']), data.end, data.allDay);

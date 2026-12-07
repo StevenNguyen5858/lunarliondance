@@ -63,11 +63,11 @@ test('failed Discord pagination preserves the last successful roster and permiss
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async input => new Response(JSON.stringify(String(input).endsWith('/roles') ? roles : { error: 'not a member page' }), { headers: { 'Content-Type': 'application/json' } });
   try {
-    await assert.rejects(syncDiscord(environment(db)), /invalid member list/);
+    await assert.rejects(syncDiscord(environment(db)), /Could not load Discord members/);
     assert.deepEqual(await getActiveMembers(environment(db)), [{ discordId: human, displayName: 'Retained member' }]);
     const state = db.sqlite.prepare("SELECT * FROM sync_state WHERE name='discord'").get();
     assert.equal(state?.['last_success'], '2000-01-01');
-    assert.match(String(state?.['last_error']), /invalid member list/);
+    assert.match(String(state?.['last_error']), /Could not load Discord members/);
   } finally { globalThis.fetch = originalFetch; db.sqlite.close(); }
 });
 

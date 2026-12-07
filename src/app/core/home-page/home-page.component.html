@@ -13,47 +13,45 @@
   </section>
 
   <div class="content-shell">
-    <section class="section">
-      <h2>Bring Lunar to your event</h2>
-      <div class="offerings">
-        <article>
-          <h3>Lion Dance</h3>
-          <p>Traditional lion dance accompanied by drum, gong, and cymbals for festivals, celebrations, weddings, and community events.</p>
-          <a routerLink="/book" [queryParams]="{ performanceType: 'lion-dance' }" fragment="booking-form">Ask about Lion Dance</a>
-        </article>
-        <article>
-          <h3>Festival Drum Showcase</h3>
-          <p>Our ceremonial festival drumline and percussion ensemble bring energetic music to opening ceremonies and gatherings.</p>
-          <a routerLink="/book" [queryParams]="{ performanceType: 'festival-drum-showcase' }" fragment="booking-form">Ask about Festival Drum Showcase</a>
-        </article>
-      </div>
-    </section>
-
-    <section class="section events-section">
-      <app-events [compact]="true" [hideWhenEmpty]="true" />
-    </section>
+    <app-events class="section upcoming" [compact]="true" [hideWhenEmpty]="true" />
 
     <section class="section section-about">
       <div class="copy">
         <h2>About Lunar Lion Dance</h2>
-        <p>Lunar Lion Dance is a community-based lion dance troupe founded in 2022 in Louisville, Kentucky. Our mission is to share the art of lion dancing across the region through our performances, workshops, and events, welcoming individuals from all walks of life, regardless of background.</p>
-        <p>Our team consists of a ceremonial festival drumline, a percussion ensemble, and an acrobatic dance group. We perform traditional lion dancing routines for a variety of events, such as cultural festivals, community celebrations, private functions, corporate events, and more.</p>
+        <p>Lunar Lion Dance is a community-based troupe founded in 2022 in Louisville, Kentucky. We share the art of lion dancing through performances, workshops, and events, welcoming people from all backgrounds.</p>
+        <p>Our team includes a ceremonial festival drumline, a percussion ensemble, and an acrobatic dance group. We perform at cultural festivals, community celebrations, private functions, corporate events, and more.</p>
       </div>
       <img class="section-image" src="assets/backdrops/bannerdrop.jpg" alt="Lunar Lion Dance banner performance" loading="lazy" width="900" height="600" />
     </section>
 
     <div class="section"><app-media-scroller /></div>
 
+    <section class="section booking">
+      <h2>Book us today!</h2>
+      <div class="offerings">
+        <article>
+          <h3>Lion Dance</h3>
+          <p>Traditional lion dance with drum, gong, and cymbals for festivals, weddings, and celebrations.</p>
+          <a class="action-link" routerLink="/book" [queryParams]="{ performanceType: 'lion-dance' }" fragment="booking-form">Book Lion Dance</a>
+        </article>
+        <article>
+          <h3>Festival Drum Showcase</h3>
+          <p>Energetic music from our ceremonial festival drumline and percussion ensemble.</p>
+          <a class="action-link" routerLink="/book" [queryParams]="{ performanceType: 'festival-drum-showcase' }" fragment="booking-form">Book Drum Showcase</a>
+        </article>
+      </div>
+    </section>
+
     <section class="section invitations">
       <div>
         <h2>Have photographs or videos?</h2>
-        <p>Help us celebrate the moments you captured. Share a download link and tell us how you would like to be credited.</p>
+        <p>We'd love to see them. Share a link to your photos or videos of Lunar.</p>
         <a class="action-link" routerLink="/media">Share Media</a>
       </div>
       <div>
         <h2>Join the team</h2>
-        <p>Interested in lion dancing, drumming, or percussion? Get in touch to learn more about joining Lunar.</p>
-        <a class="action-link" routerLink="/join">Get in Touch</a>
+        <p>Interested in lion dancing or drumming? We'd love to hear from you.</p>
+        <a class="action-link" routerLink="/join">Join the Team</a>
       </div>
     </section>
   </div>

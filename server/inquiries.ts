@@ -9,19 +9,19 @@ export async function handleInquiry(request: Request, env: Env): Promise<Respons
   if (request.method !== 'POST') return reply({ error: 'Method not allowed.' }, 405, { Allow: 'POST' });
   const origin = new URL(env.SITE_URL || request.url).origin;
   if (request.headers.get('Origin') !== origin) return reply({ error: 'Please submit from this website.' }, 403);
-  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply({ error: 'JSON is required.' }, 415);
+  if (!request.headers.get('Content-Type')?.startsWith('application/json')) return reply({ error: 'We could not read this submission. Refresh the page and try again.' }, 415);
   if (!env.APPS_SCRIPT_URL || !env.APPS_SCRIPT_SECRET || !env.TURNSTILE_SECRET_KEY) return reply({ error: 'The form is temporarily unavailable. Please contact us by email.' }, 503);
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(env.APPS_SCRIPT_URL)) return reply({ error: 'The form is temporarily unavailable. Please contact us by email.' }, 503);
   let raw: Record<string, unknown>;
   try {
-    if (!request.body) return reply({ error: 'A submission is required.' }, 400);
+    if (!request.body) return reply({ error: 'Nothing was sent. Please try again.' }, 400);
     raw = await readJson(request, 24576);
   } catch (error) {
     if (error instanceof HttpError && error.status === 413) return reply({ error: 'This submission is too large.' }, 413);
-    return reply({ error: 'Invalid submission.' }, 400);
+    return reply({ error: 'We could not read this submission. Please try again.' }, 400);
   }
   const { submissionId, turnstileToken, ...fields } = raw;
-  if (typeof submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) return reply({ error: 'Invalid submission identifier. Please reload the page.' }, 400);
+  if (typeof submissionId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) return reply({ error: 'Please reload the page before sending your inquiry.' }, 400);
   if (typeof turnstileToken !== 'string' || !turnstileToken || turnstileToken.length > 2048) return reply({ error: 'Please complete the spam protection check.' }, 400);
   let inquiry;
   try { inquiry = validateInquiry(fields); }
@@ -47,10 +47,10 @@ export async function handleInquiry(request: Request, env: Env): Promise<Respons
     const response = await fetch(env.APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ timestamp, payload, signature }), redirect: 'follow', signal: AbortSignal.timeout(25000) });
     if (!response.ok) throw new Error('Upstream unavailable');
     const result = await response.json() as { success?: boolean; stored?: boolean; submissionId?: string; error?: string };
-    if (result.error === 'IDEMPOTENCY_CONFLICT') return reply({ error: 'This submission was already recorded with different details. Please reload before sending another inquiry.' }, 409);
+    if (result.error === 'IDEMPOTENCY_CONFLICT') return reply({ error: 'This inquiry was already received with different details. Reload the page to send a new inquiry.' }, 409);
     if (result.success !== true || result.stored !== true || result.submissionId !== submissionId) throw new Error('Unconfirmed persistence');
     return reply({ success: true, submissionId });
   } catch {
-    return reply({ error: 'We could not confirm your submission. Your entries are saved on this page. Please try again; retries will not create duplicate records.' }, 503);
+    return reply({ error: 'We could not confirm your submission. Your entries are still here, and you can safely try again.' }, 503);
   }
 }

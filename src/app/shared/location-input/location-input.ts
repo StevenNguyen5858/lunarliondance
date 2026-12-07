@@ -55,7 +55,7 @@ async function loadPlaces(): Promise<PlacesLibrary | null> {
         </ul>
         <div class="attribution" translate="no">Google Maps</div>
       </div>
-      <small [id]="inputId + '-hint'">{{ unavailable ? 'Suggestions are unavailable. You can still type any venue or address.' : 'Type a venue or address. You can use your own location without selecting a suggestion.' }}</small>
+      <small [id]="inputId + '-hint'">{{ unavailable ? 'Suggestions are unavailable. Enter the venue or address yourself.' : 'Enter a venue or address, or choose a suggestion.' }}</small>
     </div>
   `,
   styles: [`

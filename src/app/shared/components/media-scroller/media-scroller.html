@@ -1,6 +1,6 @@
 <section class="media-section" aria-labelledby="media-heading" (focusin)="setFocus(true)" (focusout)="setFocus(false, $event)">
   <div class="media-heading">
-    <h2 id="media-heading">Lunar in action</h2>
+    <h2 id="media-heading">Take a look!</h2>
     @if (images.length) {
       <div class="controls" aria-label="Photograph controls">
         <button type="button" (click)="move(-1)" aria-label="Previous photographs">Previous</button>
@@ -26,7 +26,6 @@
       </div>
     }
   </div>
-  <p class="media-help">Swipe or drag to browse. Select a photograph to see the full image.</p>
 </section>
 <dialog #viewer class="media-viewer" aria-label="Team photograph viewer" (click)="backdrop($event)" (keydown)="viewerKey($event)" (cancel)="$event.preventDefault(); close()">
   @if (selected; as photo) {

@@ -10,7 +10,7 @@
   }
   @if(user){
     <p>Welcome, {{user.displayName}}.</p>
-    @if(!can('portal.access')){<p>Your Discord account does not currently have access to the member portal. A website administrator can configure access through your team roles.</p>}
+    @if(!can('portal.access')){<p>You don't have access to the member portal yet. Please contact a team administrator.</p>}
     @if(can('portal.access')){
       <nav class="member-nav" aria-label="Member pages">
         <button type="button" [attr.aria-current]="view==='dashboard'?'page':null" (click)="changeView('dashboard')">Overview</button>
@@ -22,34 +22,39 @@
           <button type="button" [attr.aria-current]="view==='integrations'?'page':null" (click)="changeView('integrations')">Integrations</button>
         }
       </nav>
-      @if(!canRead){<p>Your roles grant member page access. Full calendar access is required to view team events and availability.</p>}
+      @if(!canRead){<p>You don't have access to team events and availability. Please contact a team administrator.</p>}
       @if(canRead && !selected && !editor && view==='dashboard'){
         <section><h2>Coming up</h2>
-          @if(nextEvent; as event){<button class="event-link" type="button" (click)="openEvent(event.id)"><strong>{{event.title}}</strong><span>{{date(event.start,event.allDay)}} · {{event.type}}</span></button>}
+          @if(nextEvent; as event){<button class="event-link" type="button" (click)="openEvent(event.id)"><strong>{{event.title}}</strong><span>{{when(event)}} · {{event.type}}</span></button>}
           @else{<p>No upcoming team events are listed.</p>}
           <p><button type="button" (click)="changeView('calendar')">View the calendar</button></p>
         </section>
-        @if(can('member.active')){<section><h2>Your outstanding availability</h2>
-          @for(event of outstanding;track event.id){<button class="event-link" type="button" (click)="openEvent(event.id)"><strong>{{event.title}}</strong><span>{{date(event.start,event.allDay)}}</span></button>}
-          @if(!outstanding.length){<p>You have no outstanding availability requests.</p>}
+        @if(can('member.active')){<section aria-labelledby="awaiting-title"><h2 id="awaiting-title">Awaiting your response</h2>
+          <p aria-live="polite">The next {{dashboardDays}} days, including today.</p>
+          @for(event of outstanding;track event.id){<button class="event-link" type="button" (click)="openEvent(event.id)"><strong>{{event.title}}</strong><span>{{when(event)}}</span></button>}
+          @if(!outstanding.length){<p>You're all caught up!</p>}
+          @if(moreOutstanding){<button type="button" [attr.aria-expanded]="dashboardDays===28" (click)="dashboardDays=dashboardDays===14?28:14">{{dashboardDays===14?'Show More':'Show Less'}}</button>}
         </section>}
-        <p><a routerLink="/media">Share photographs and videos</a></p>
       }
       @if(canRead && can('event.create') && !editor && !selected && (view==='dashboard'||view==='calendar')){<button type="button" class="primary" (click)="startCreate()">Create an event</button>}
       @if(canRead && !selected && !editor && (view==='calendar'||view==='rsvps')){
         <h2>{{view==='rsvps'?'My availability':'Team calendar'}}</h2>
         <p>All event times are shown in Louisville time.</p>
+        @let filters = view==='rsvps'?availabilityFilters:calendarFilters;
         <div class="filters">
-          <label>Event type<select [(ngModel)]="eventType"><option value="all">All types</option><option value="performance">Performance</option><option value="practice">Practice</option><option value="other">Other</option></select></label>
-          <label>Status<select [(ngModel)]="status"><option value="all">Confirmed and tentative</option><option value="confirmed">Confirmed</option><option value="tentative">Tentative</option><option value="canceled">Canceled</option></select></label>
-          @if(can('member.active')){<label>My response<select [(ngModel)]="responseFilter"><option value="all">All responses</option><option value="unresponded">Unresponded</option><option value="yes">Yes</option><option value="no">No</option></select></label>}
-          <label class="check"><input type="checkbox" [(ngModel)]="showPast"> Include past events</label>
+          <label>Event type<select [(ngModel)]="filters.type"><option value="all">All types</option><option value="performance">Performance</option><option value="practice">Practice</option><option value="other">Other</option></select></label>
+          <label>Status<select [(ngModel)]="filters.status"><option value="all">Confirmed and tentative</option><option value="confirmed">Confirmed</option><option value="tentative">Tentative</option><option value="canceled">Canceled</option></select></label>
+          @if(can('member.active')){<label>My response<select [(ngModel)]="filters.response"><option value="all">All responses</option><option value="unresponded">No response</option><option value="yes">Yes</option><option value="no">No</option></select></label>}
+          @if(view==='rsvps'){<label class="check"><input type="checkbox" [(ngModel)]="includePast" aria-describedby="availability-range"> Include past events</label>}
         </div>
+        @if(view==='rsvps'){
+          <p id="availability-range" aria-live="polite">{{availabilityWindow}}.<br>The next {{availabilityDays}} days, including today.@if(includePast){ Also includes the previous {{availabilityDays}} days.}</p>
+        }
         @if(view==='calendar'){
-          <div class="toolbar"><button type="button" [attr.aria-pressed]="calendarMode==='agenda'" (click)="calendarMode='agenda'">Agenda</button><button type="button" [attr.aria-pressed]="calendarMode==='month'" (click)="calendarMode='month'">Month</button><button type="button" [disabled]="busy" (click)="action(loadEvents.bind(this))">Refresh</button></div>
+          <div class="toolbar"><button type="button" [attr.aria-pressed]="calendarMode==='month'" (click)="calendarMode='month'">Month</button><button type="button" [attr.aria-pressed]="calendarMode==='agenda'" (click)="calendarMode='agenda'">Agenda</button><button type="button" [disabled]="busy" (click)="today()">Today</button><button type="button" [disabled]="busy" (click)="action(loadEvents.bind(this))">Refresh</button></div>
+          <div class="month-heading"><button type="button" [disabled]="busy" (click)="moveMonth(-1)" aria-label="Previous month">Previous</button><h3 aria-live="polite">{{monthLabel}}</h3><button type="button" [disabled]="busy" (click)="moveMonth(1)" aria-label="Next month">Next</button></div>
         }
         @if(calendarMode==='month' && view==='calendar'){
-          <div class="month-heading"><button type="button" [disabled]="busy" (click)="moveMonth(-1)" aria-label="Previous month">Previous</button><h3 aria-live="polite">{{monthLabel}}</h3><button type="button" [disabled]="busy" (click)="moveMonth(1)" aria-label="Next month">Next</button></div>
           <div class="month-scroll" tabindex="0" aria-label="Monthly calendar; scroll horizontally to view all weekdays"><div class="month-grid" role="list" [attr.aria-label]="monthLabel">
             @for(day of ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];track day){<div class="weekday">{{day}}</div>}
             @for(cell of monthCells;track cell.key){
@@ -59,16 +64,18 @@
             }
           </div></div>
         }@else{
+          @let visible = view==='rsvps'?visibleAvailability:agendaEvents;
           <div class="agenda">
-            @for(event of visibleEvents;track event.id){<button class="event-link" type="button" (click)="openEvent(event.id)"><strong>{{event.title}}</strong><span>{{date(event.start,event.allDay)}} · {{event.type}} · {{event.status}}</span>@if(can('member.active')){<span>Your availability: {{event.response?(event.response==='yes'?'Yes':'No'):'Unresponded'}}</span>}</button>}
-            @if(!visibleEvents.length){<p>No events match these filters.</p>}
+            @for(event of visible;track event.id){<button class="event-link" type="button" (click)="openEvent(event.id)"><strong>{{event.title}}</strong><span>{{when(event)}} · {{event.type}} · {{event.status}}</span>@if(can('member.active')){<span>Your availability: {{event.response?(event.response==='yes'?'Yes':'No'):'No response'}}</span>}</button>}
+            @if(!visible.length){<p>No events match these filters{{view==='rsvps'?' in this date range':' this month'}}.</p>}
           </div>
+          @if(view==='rsvps' && moreAvailability){<button type="button" [attr.aria-expanded]="availabilityDays===28" (click)="availabilityDays=availabilityDays===14?28:14">{{availabilityDays===14?'Show More':'Show Less'}}</button>}
         }
       }
       @if(selected && !editor && canRead){
         <section class="event-detail"><button type="button" (click)="closeEvent()">Back to events</button><h2>{{selected.title}}</h2>
           <p>{{selected.type}} · {{selected.status}} · {{selected.visibility==='public'?'Public':'Members only'}}</p>
-          <dl><dt>Starts</dt><dd>{{date(selected.start,selected.allDay)}}{{selected.allDay?' · All day':''}}</dd><dt>Ends</dt><dd>{{date(selected.end,selected.allDay)}}{{selected.allDay?' (exclusive end date)':''}}</dd>
+          <dl>@if(selected.allDay){<dt>Dates</dt><dd>{{when(selected)}}</dd>}@else{<dt>Starts</dt><dd>{{date(selected.start)}}</dd><dt>Ends</dt><dd>{{date(selected.end)}}</dd>}
             @if(selected.arrival){<dt>Member arrival</dt><dd>{{date(selected.arrival)}}</dd>}
             @if(selected.location){<dt>Location</dt><dd>{{selected.location}}</dd>}
             @if(selected.instructions){<dt>Member instructions</dt><dd class="preserve-lines">{{selected.instructions}}</dd>}
@@ -78,30 +85,30 @@
             @if(can('event.edit')){<button type="button" (click)="editEvent()">Edit event</button>}
             @if(can('event.delete')){<button type="button" [disabled]="busy" (click)="changeStatus(selected.status==='canceled'?'confirmed':'canceled')">{{selected.status==='canceled'?'Restore event':'Cancel event'}}</button><button type="button" class="danger" (click)="openDelete()">Permanently delete</button>}
           </div>
-            <dialog #deleteDialog class="delete-confirm" aria-labelledby="delete-title" (close)="closeDelete()" (cancel)="closeDelete()"><h3 id="delete-title">Permanently delete this event?</h3><p>This removes the selected event scope from Google Calendar and permanently removes its responses and historical availability roster. This cannot be undone.</p>
+            <dialog #deleteDialog class="delete-confirm" aria-labelledby="delete-title" (close)="closeDelete()" (cancel)="closeDelete()"><h3 id="delete-title">Permanently delete this event?</h3><p>This permanently deletes the selected event or occurrences and their availability responses. This cannot be undone.</p>
               @if(error){<p class="error" role="alert">{{error}}</p>}
               @if(selected.seriesId){<label>Delete scope<select [(ngModel)]="deleteScope"><option value="occurrence">This occurrence only</option><option value="following">This and following occurrences</option><option value="series">The entire series</option></select></label>}
               <label>Type DELETE to confirm<input [(ngModel)]="deleteConfirm" autocomplete="off"></label>
               <div class="toolbar"><button class="danger" type="button" [disabled]="busy||deleteConfirm!=='DELETE'" (click)="permanentlyDelete()">Permanently delete selected scope</button><button type="button" (click)="deleteDialog.close()">Keep event</button></div>
             </dialog>
           <h3>Team availability</h3><p>{{selected.rsvpOpen?'Responses are open.':'Responses are closed.'}} @if(selected.rsvpDeadline){Deadline: {{date(selected.rsvpDeadline)}}}@else{Responses close when the event starts.}</p>
-          @if(selected.snapshotIssue){<p class="notice">Historical roster note: {{selected.snapshotIssue}}</p>}
-          @if(can('member.active')){<p>Your response: <strong>{{selected.response?(selected.response==='yes'?'Yes':'No'):'Unresponded'}}</strong></p><div class="toolbar"><button type="button" [disabled]="busy||!selected.rsvpOpen" [attr.aria-pressed]="selected.response==='yes'" (click)="respond('yes')">Yes, available</button><button type="button" [disabled]="busy||!selected.rsvpOpen" [attr.aria-pressed]="selected.response==='no'" (click)="respond('no')">No, unavailable</button><button type="button" [disabled]="busy||!selected.rsvpOpen||!selected.response" (click)="respond(null)">Withdraw response</button></div>}
-          <p>Yes: {{count('yes')}} · No: {{count('no')}} · Unresponded: {{count('unresponded')}}</p>
-          <label class="scope">Show responses<select [(ngModel)]="rosterFilter"><option value="all">Everyone</option><option value="yes">Yes</option><option value="no">No</option><option value="unresponded">Unresponded</option></select></label>
-          <ul class="availability-list">@for(member of visibleRoster;track member.discordId){<li><span>{{member.displayName}}</span><strong>{{member.response?(member.response==='yes'?'Yes':'No'):'Unresponded'}}</strong></li>}@if(!visibleRoster.length){<li>No members match this filter.</li>}</ul>
+          @if(selected.snapshotIssue){<p class="notice">Some historical availability may be incomplete because earlier membership information is unavailable.</p>}
+          @if(can('member.active')){<p>Your response: <strong>{{selected.response?(selected.response==='yes'?'Yes':'No'):'No response'}}</strong></p><div class="toolbar"><button type="button" [disabled]="busy||!selected.rsvpOpen" [attr.aria-pressed]="selected.response==='yes'" (click)="respond('yes')">Yes, available</button><button type="button" [disabled]="busy||!selected.rsvpOpen" [attr.aria-pressed]="selected.response==='no'" (click)="respond('no')">No, unavailable</button><button type="button" [disabled]="busy||!selected.rsvpOpen||!selected.response" (click)="respond(null)">Withdraw response</button></div>}
+          <p>Yes: {{count('yes')}} · No: {{count('no')}} · No response: {{count('unresponded')}}</p>
+          <label class="scope">Show responses<select [(ngModel)]="rosterFilter"><option value="all">Everyone</option><option value="yes">Yes</option><option value="no">No</option><option value="unresponded">No response</option></select></label>
+          <ul class="availability-list">@for(member of visibleRoster;track member.discordId){<li><span>{{member.displayName}}</span><strong>{{member.response?(member.response==='yes'?'Yes':'No'):'No response'}}</strong></li>}@if(!visibleRoster.length){<li>No members match this filter.</li>}</ul>
           @if(can('rsvp.manage')){
             <details><summary>RSVP settings</summary><form (ngSubmit)="saveRsvpSettings()"><label class="check"><input type="checkbox" name="rsvpEnabled" [(ngModel)]="selected.rsvpEnabled"> Enable RSVPs</label><label class="check"><input type="checkbox" name="rsvpClosed" [(ngModel)]="selected.rsvpClosed"> Close RSVPs manually</label><label>Optional deadline (Louisville time)<input type="datetime-local" name="deadline" [ngModel]="selected.rsvpDeadline?localTime(selected.rsvpDeadline):''" (ngModelChange)="selected.rsvpDeadline=$event"></label><button type="submit" [disabled]="busy">Save RSVP settings</button></form></details>
           }
         </section>
       }
       @if(editor && canRead){
-        <section><h2>{{editing?'Edit event':'Create an event'}}</h2><p>Times use Louisville time, including daylight saving time. New events are confirmed and members only.</p>
+        <section><h2>{{editing?'Edit event':'Create an event'}}</h2><p>All times use Louisville time.</p>
           <form #eventForm="ngForm" (ngSubmit)="saveEvent()" class="event-form">
             <label>Event name<input name="title" [(ngModel)]="editor.title" required maxlength="200"></label>
             <div class="fields"><label>Type<select name="type" [(ngModel)]="editor.type"><option value="performance">Performance</option><option value="practice">Practice</option><option value="other">Other</option></select></label><label>Status<select name="status" [(ngModel)]="editor.status" [disabled]="editing?.status === 'canceled' && !can('event.delete')"><option value="confirmed">Confirmed</option><option value="tentative">Tentative</option>@if(can('event.delete')){<option value="canceled">Canceled</option>}</select></label></div>
             <label class="check"><input type="checkbox" name="allDay" [(ngModel)]="editor.allDay" (ngModelChange)="editor.start='';editor.end=''"> All-day event</label>
-            <div class="fields"><label>Start<input [type]="editor.allDay?'date':'datetime-local'" name="start" [(ngModel)]="editor.start" required></label><label>End{{editor.allDay?' (exclusive date)':''}}<input [type]="editor.allDay?'date':'datetime-local'" name="end" [(ngModel)]="editor.end" required></label></div>
+            <div class="fields"><label>{{editor.allDay?'Start date':'Start'}}<input [type]="editor.allDay?'date':'datetime-local'" name="start" [(ngModel)]="editor.start" required></label><label>{{editor.allDay?'End date':'End'}}<input [type]="editor.allDay?'date':'datetime-local'" name="end" [(ngModel)]="editor.end" [min]="editor.allDay?editor.start:''" required></label></div>
             <label>Member arrival (optional)<input type="datetime-local" name="arrival" [(ngModel)]="editor.arrival"></label>
             <app-location-input name="location" inputId="member-event-location" label="Location (optional)" [(ngModel)]="editor.location"></app-location-input>
             <label>Member instructions (optional)<textarea name="instructions" [(ngModel)]="editor.instructions" rows="5" maxlength="10000"></textarea></label>
@@ -109,7 +116,7 @@
             @if(!editing || !editing.seriesId || editScope!=='occurrence'){
               <fieldset><legend>Recurrence</legend><label>Repeat<select name="frequency" [ngModel]="editor.recurrence?.frequency||''" (ngModelChange)="setRecurrence($event)"><option value="">Does not repeat</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label>
                 @if(editor.recurrence;as repeat){
-                  <label>Every {{repeat.frequency==='DAILY'?'days':repeat.frequency==='WEEKLY'?'weeks':'months'}}<input type="number" min="1" max="365" name="interval" [(ngModel)]="repeat.interval" required></label><p>For biweekly events, choose Weekly and every 2 weeks.</p>
+                  <label class="repeat-interval"><span>Repeat every</span><input type="number" min="1" max="365" name="interval" [(ngModel)]="repeat.interval" required><span>{{repeat.frequency==='DAILY'?'day':repeat.frequency==='WEEKLY'?'week':'month'}}{{repeat.interval===1?'':'s'}}</span></label>
                   @if(repeat.frequency==='WEEKLY'){<div class="weekday-options">@for(day of weekdays;track day.id){<label class="check"><input type="checkbox" [name]="day.id" [ngModel]="repeat.weekdays?.includes(day.id)||false" (ngModelChange)="setWeekday(day.id,$event)">{{day.name}}</label>}</div>}
                   @if(repeat.frequency==='MONTHLY'){
                     <label>Monthly pattern<select name="monthlyMode" [ngModel]="monthlyMode" (ngModelChange)="setMonthlyMode($event)"><option value="date">Day of the month</option><option value="weekday">Weekday of the month</option></select></label>
@@ -122,7 +129,7 @@
                 }
               </fieldset>
             }
-            <fieldset><legend>Public listing</legend><label>Visibility<select name="visibility" [(ngModel)]="editor.visibility"><option value="members">Members only</option><option value="public">Public</option></select></label><p>Only confirmed, upcoming events marked Public are published. Member instructions, arrival times, and private locations are never included.</p>
+            <fieldset><legend>Public listing</legend><label>Visibility<select name="visibility" [(ngModel)]="editor.visibility"><option value="members">Members only</option><option value="public">Public</option></select></label><p>Confirmed public events appear on the website. Add the details you want visitors to see below.</p>
               @if(editor.visibility==='public'){<label>Public title<input name="publicTitle" [(ngModel)]="editor.publicTitle" required maxlength="200"></label><label>Public location (optional)<input name="publicLocation" [(ngModel)]="editor.publicLocation" maxlength="500"></label><label>Public description (optional)<textarea name="publicDescription" [(ngModel)]="editor.publicDescription" maxlength="4000" rows="3"></textarea></label>}
             </fieldset>
             @if(can('rsvp.manage')){<fieldset><legend>Availability</legend><label class="check"><input type="checkbox" name="enabled" [(ngModel)]="editor.rsvpEnabled"> Enable RSVPs</label><label class="check"><input type="checkbox" name="closed" [(ngModel)]="editor.rsvpClosed"> Close RSVPs manually</label><label>Optional deadline<input type="datetime-local" name="rsvpDeadline" [(ngModel)]="editor.rsvpDeadline"></label><p>Without a deadline, responses close when the event starts.</p></fieldset>}
@@ -131,20 +138,20 @@
         </section>
       }
       @if(user.isAdmin && view==='permissions'){
-        <h2>Discord role permissions</h2><p>Permissions combine across roles. The protected administrator role always has every permission. Discord's Administrator permission does not grant website access.</p><label>Search roles<input type="search" [(ngModel)]="roleSearch"></label>
-        @for(role of filteredRoles;track role.id){<section class="role"><h3><span class="role-dot" [style.background-color]="roleColor(role)"></span>{{role.name}}</h3><p class="secondary">{{role.id}}</p>
-          @if(role.protected){<p>Protected website administrator · All permissions</p>}
-          @else{<div class="permission-list">@for(permission of permissionOptions;track permission){<label class="check"><input type="checkbox" [checked]="role.permissions.includes(permission)" (change)="togglePermission(role,permission,$any($event.target).checked)">{{permissionLabels[permission]||permission}}</label>}</div><button type="button" [disabled]="busy" (click)="saveRole(role)">Save permissions</button>}
+        <h2>Role permissions</h2><label>Search roles<input type="search" [(ngModel)]="roleSearch"></label>
+        @for(role of filteredRoles;track role.id){<section class="role"><h3><span class="role-dot" [style.background-color]="roleColor(role)"></span>{{role.name}}</h3>
+          @if(role.protected){<p>Website administrator · All access</p>}
+          @else{<div class="permission-list">@for(permission of permissionOptions;track permission){<label class="check"><input type="checkbox" [checked]="role.permissions.includes(permission)" (change)="togglePermission(role,permission,$any($event.target).checked)">{{permissionLabels[permission]||'Other access'}}</label>}</div><button type="button" [disabled]="busy" (click)="saveRole(role)">Save permissions</button>}
         </section>}
       }
       @if(user.isAdmin && view==='roster'){
-        <h2>Synchronized Discord members</h2><p>This includes members who have never signed into the website.</p><div class="toolbar"><button type="button" [disabled]="busy" (click)="synchronize('discord')">Refresh Discord data</button></div><label>Search members<input type="search" [(ngModel)]="memberSearch"></label>
-        @for(member of filteredMembers;track member.discordId){<details class="member-row"><summary>{{member.displayName}} {{member.bot?'(bot)':''}} {{!member.present?'(left server)':''}}</summary><p>{{member.username}} · {{member.discordId}}</p><p>Effective website permissions: {{member.permissions.length?member.permissions.join(', '):'None'}}</p><p>Discord role IDs: {{member.roles.join(', ')||'None'}}</p></details>}
+        <h2>Team members</h2><div class="toolbar"><button type="button" [disabled]="busy" (click)="synchronize('discord')">Refresh Discord data</button></div><label>Search members<input type="search" [(ngModel)]="memberSearch"></label>
+        @for(member of filteredMembers;track member.discordId){<details class="member-row"><summary>{{member.displayName}} {{member.bot?'(bot)':''}} {{!member.present?'(left server)':''}}</summary><p>{{member.username}}</p><p>Website access: {{permissionNames(member.permissions)}}</p><p>Roles: {{roleNames(member.roles)}}</p></details>}
       }
       @if(user.isAdmin && view==='integrations'){
-        <h2>Integration health</h2><p>Synchronization runs approximately every five minutes. A failed synchronization preserves previously stored records.</p>
+        <h2>Integrations</h2>
         <div class="toolbar"><button type="button" [disabled]="busy" (click)="synchronize('all')">Refresh all data</button><button type="button" [disabled]="busy" (click)="synchronize('discord')">Refresh Discord</button><button type="button" [disabled]="busy" (click)="synchronize('calendar')">Refresh calendar</button></div>
-        @if(health){<h3>Discord</h3><p>Last successful synchronization: {{health.discord.lastSuccess?date(health.discord.lastSuccess):'Never'}}</p>@if(health.discord.lastError){<p class="error">{{health.discord.lastError}}</p>}<h3>Google Calendar</h3><p>Last successful synchronization: {{health.calendar.lastSuccess?date(health.calendar.lastSuccess):'Never'}}</p>@if(health.calendar.lastError){<p class="error">{{health.calendar.lastError}}</p>}@if(health.calendar.issue){<p class="notice">{{health.calendar.issue}}</p>}<h3>Configuration</h3><ul>@for(item of healthEntries();track item.name){<li>{{item.name}}: {{item.ready?'Configured':'Needs configuration'}}</li>}</ul>}
+        @if(health){<h3>Discord</h3><p>Last updated: {{health.discord.lastSuccess?date(health.discord.lastSuccess):'Not yet updated'}}</p>@if(health.discord.lastError){<p class="error">{{health.discord.lastError}}</p>}<h3>Google Calendar</h3><p>Last updated: {{health.calendar.lastSuccess?date(health.calendar.lastSuccess):'Not yet updated'}}</p>@if(health.calendar.lastError){<p class="error">{{health.calendar.lastError}}</p>}@if(health.calendar.issue){<p class="notice">{{health.calendar.issue}}</p>}<h3>Connections</h3><ul>@for(item of healthEntries();track item.name){<li>{{item.name}}: {{item.ready?'Configured':'Needs configuration'}}</li>}</ul>}
       }
     }
   }

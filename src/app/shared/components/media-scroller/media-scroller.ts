@@ -152,7 +152,11 @@ export class MediaScrollerComponent implements AfterViewInit, OnDestroy {
     const viewport = this.viewport?.nativeElement;
     if (!viewport) return;
     this.interact();
-    viewport.scrollBy({ left: direction * viewport.clientWidth * .7, behavior: this.motion?.matches ? 'instant' : 'smooth' });
+    const distance = direction * viewport.clientWidth * .7;
+    const target = viewport.scrollLeft + distance;
+    const crossesLoop = this.groupWidth > 0 && (target < this.groupWidth * .5 || target >= this.groupWidth * 1.5);
+    // Recentring cancels native smooth scrolling, so finish boundary-crossing steps immediately.
+    viewport.scrollBy({ left: distance, behavior: this.motion?.matches || crossesLoop ? 'instant' : 'smooth' });
   }
 
   onKey(event: KeyboardEvent): void {
